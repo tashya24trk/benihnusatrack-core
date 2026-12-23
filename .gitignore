@@ -3,4 +3,3 @@ dist/
 *.sqlite
 .env
 fabric-samples/
-frontend/

@@ -1,0 +1,6 @@
+{
+  "name": "BenihNusa Track",
+  "description": "Sistem sertifikasi dan end-to-end traceability bibit kelapa sawit berbasis Hyperledger Fabric.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
