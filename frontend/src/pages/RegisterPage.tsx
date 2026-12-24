@@ -73,14 +73,14 @@ export function RegisterPage() {
       <div className="lg:col-span-6 flex flex-col justify-between px-6 sm:px-10 lg:px-16 py-8">
         <div className="flex items-center justify-between">
           <Link
-            to="/"
+            to={localStorage.getItem("token") ? "/dashboard" : "/"}
             className="inline-flex items-center gap-2.5 text-lg font-display font-bold tracking-tight text-emerald-950"
           >
             <BrandMark className="w-7 h-7 text-emerald-900" />
             <span>BenihNusa Track</span>
           </Link>
           <Link
-            to="/"
+            to={localStorage.getItem("token") ? "/dashboard" : "/"}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-emerald-900 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -123,10 +123,10 @@ export function RegisterPage() {
                   Ke Halaman Login
                 </Link>
                 <Link
-                  to="/"
+                  to={localStorage.getItem("token") ? "/dashboard" : "/"}
                   className="flex-1 h-10 inline-flex items-center justify-center text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
                 >
-                  Kembali ke Beranda
+                  {localStorage.getItem("token") ? "Kembali ke Dashboard" : "Kembali ke Beranda"}
                 </Link>
               </div>
             </div>
