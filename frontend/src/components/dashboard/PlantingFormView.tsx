@@ -9,6 +9,7 @@ import {
   Square,
 } from 'lucide-react';
 import { BatchStatusBadge } from '../StatusBadge';
+import { useLanguage } from '../../context/LanguageContext';
 import { api, ApiError } from '../../services/api';
 import type { Passport, User } from '../../types';
 import { formatReceiverIdentity, isOwnedByUser } from '../../utils/ownership';
@@ -21,6 +22,8 @@ interface PlantingFormViewProps {
 }
 
 export function PlantingFormView({ token, user, passports, onSuccess }: PlantingFormViewProps) {
+  const { t, fmt } = useLanguage();
+
   const eligibleBatches = useMemo(() => {
     return passports.filter((batch) => {
       const seeds = batch.seeds ?? [];
@@ -93,7 +96,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
     setError(null);
     setGpsMessage(null);
     if (!navigator.geolocation) {
-      setError('Peramban ini tidak mendukung pengambilan koordinat GPS otomatis.');
+      setError(t.plantingForm.errNoGeo);
       return;
     }
 
@@ -103,24 +106,20 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
         setLatitude(position.coords.latitude.toFixed(6));
         setLongitude(position.coords.longitude.toFixed(6));
         setGpsMessage(
-          `Koordinat perangkat berhasil diambil (akurasi ±${Math.round(position.coords.accuracy)} m).`
+          fmt(t.plantingForm.gpsCaptured, { accuracy: Math.round(position.coords.accuracy) })
         );
         setLocating(false);
       },
       (geoError) => {
         setLocating(false);
         if (geoError.code === geoError.PERMISSION_DENIED) {
-          setError(
-            'Izin lokasi ditolak oleh browser. Izinkan akses lokasi atau masukkan koordinat secara manual.'
-          );
+          setError(t.plantingForm.errGeoDenied);
         } else if (geoError.code === geoError.POSITION_UNAVAILABLE) {
-          setError(
-            'Sinyal lokasi tidak tersedia saat ini. Silakan isi Latitude dan Longitude manual.'
-          );
+          setError(t.plantingForm.errGeoUnavailable);
         } else if (geoError.code === geoError.TIMEOUT) {
-          setError('Waktu pengambilan GPS habis. Silakan coba kembali atau isi manual.');
+          setError(t.plantingForm.errGeoTimeout);
         } else {
-          setError('Gagal mendapatkan koordinat GPS perangkat.');
+          setError(t.plantingForm.errGeoGeneric);
         }
       },
       {
@@ -136,25 +135,25 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
     setError(null);
 
     if (!selectedBatchId) {
-      setError('Pilih batch bibit terlebih dahulu.');
+      setError(t.plantingForm.errBatchRequired);
       return;
     }
     if (selectedSeedIds.length === 0) {
-      setError('Pilih minimal 1 unit bibit yang ditanam.');
+      setError(t.plantingForm.errSeedsRequired);
       return;
     }
     const parsedLat = Number(latitude);
     const parsedLng = Number(longitude);
     if (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90) {
-      setError('Latitude harus berupa angka valid antara -90 sampai 90.');
+      setError(t.plantingForm.errLatRange);
       return;
     }
     if (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180) {
-      setError('Longitude harus berupa angka valid antara -180 sampai 180.');
+      setError(t.plantingForm.errLngRange);
       return;
     }
     if (!landId.trim()) {
-      setError('ID Lahan / Blok Kebun wajib diisi.');
+      setError(t.plantingForm.errLandRequired);
       return;
     }
 
@@ -175,10 +174,14 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
       setLandId('');
       setGpsMessage(null);
       onSuccess(
-        `${count} bibit dari batch ${plantedBatch} berhasil dicatat tertanam di lahan ${recordedLand}.`
+        fmt(t.plantingForm.successMsg, {
+          count,
+          batchId: plantedBatch,
+          landId: recordedLand,
+        })
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal mencatat penanaman ke blockchain.');
+      setError(err instanceof ApiError ? err.message : t.plantingForm.errSubmit);
     } finally {
       setLoading(false);
     }
@@ -212,13 +215,11 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
         <Sprout className="w-8 h-8 text-slate-300 mx-auto mb-3" aria-hidden="true" />
-        <p className="text-sm font-semibold text-slate-700">
-          Belum ada unit bibit milik akun Anda yang siap ditanam
-        </p>
+        <p className="text-sm font-semibold text-slate-700">{t.plantingForm.emptyTitle}</p>
         <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-          Halaman ini memfilter bibit dengan kepemilikan{' '}
-          <span className="font-semibold text-slate-700">{formatReceiverIdentity(user)}</span>.
-          Tunggu hingga Distributor mentransfer bibit kepada akun Anda.
+          {t.plantingForm.emptySubtitlePrefix}{' '}
+          <span className="font-semibold text-slate-700">{formatReceiverIdentity(user)}</span>
+          {t.plantingForm.emptySubtitleSuffix}
         </p>
       </div>
     );
@@ -228,13 +229,11 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <section className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200">
-          <h2 className="text-base font-bold text-slate-900">
-            Formulir Catat Penanaman Per-Bibit &amp; GPS
-          </h2>
+          <h2 className="text-base font-bold text-slate-900">{t.plantingForm.title}</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Menampilkan bibit milik{' '}
+            {t.plantingForm.subtitlePrefix}{' '}
             <span className="font-semibold text-emerald-900">{formatReceiverIdentity(user)}</span>{' '}
-            yang siap ditanam.
+            {t.plantingForm.subtitleSuffix}
           </p>
         </div>
 
@@ -251,7 +250,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
 
           <div>
             <label htmlFor="pf-batch" className="block text-sm font-semibold text-slate-800">
-              Pilih Batch Bibit
+              {t.plantingForm.batchLabel}
             </label>
             <select
               id="pf-batch"
@@ -285,26 +284,28 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
                 ) : (
                   <Square className="w-4 h-4 text-slate-400" aria-hidden="true" />
                 )}
-                <span>Pilih Semua Bibit ({eligibleSeeds.length})</span>
+                <span>
+                  {fmt(t.plantingForm.selectAllSeeds, { count: eligibleSeeds.length })}
+                </span>
               </button>
               <span className="text-xs font-mono font-semibold text-emerald-900 tabular-nums">
-                {selectedSeedIds.length} bibit dipilih
+                {fmt(t.plantingForm.selectedSeeds, { count: selectedSeedIds.length })}
               </span>
             </div>
 
             {eligibleSeeds.length === 0 ? (
               <p className="p-4 text-xs text-slate-500 border border-dashed border-slate-300 rounded-lg text-center">
-                Belum ada unit bibit milik Anda yang siap tanam pada batch ini.
+                {t.plantingForm.noEligibleInBatch}
               </p>
             ) : (
               <div className="border border-slate-200 rounded-lg overflow-x-auto max-h-56 overflow-y-auto">
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                     <tr>
-                      <th className="py-2.5 px-3 w-10">Pilih</th>
-                      <th className="py-2.5 px-3">Kode Bibit (Seed ID)</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">No. Sertifikat</th>
+                      <th className="py-2.5 px-3 w-10">{t.plantingForm.colSelect}</th>
+                      <th className="py-2.5 px-3">{t.plantingForm.colSeedId}</th>
+                      <th className="py-2.5 px-3">{t.plantingForm.colStatus}</th>
+                      <th className="py-2.5 px-3">{t.plantingForm.colCertNo}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-xs">
@@ -321,7 +322,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
                               checked={checked}
                               disabled={loading}
                               onChange={() => toggleSeed(seed.seedId)}
-                              aria-label={`Pilih bibit ${seed.seedId}`}
+                              aria-label={seed.seedId}
                               className="w-4 h-4 rounded accent-emerald-900 cursor-pointer"
                             />
                           </td>
@@ -347,11 +348,10 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
             <div className="space-y-1">
               <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-950">
                 <MapPin className="w-4 h-4 text-emerald-800" aria-hidden="true" />
-                <span>Ambil Titik Lokasi Lahan</span>
+                <span>{t.plantingForm.gpsCardTitle}</span>
               </p>
               <p className="text-xs text-slate-600 leading-relaxed">
-                {gpsMessage ||
-                  'Klik tombol di samping saat Anda berada di lokasi kebun untuk mengisi Latitude dan Longitude otomatis.'}
+                {gpsMessage || t.plantingForm.gpsCardHint}
               </p>
             </div>
 
@@ -364,12 +364,12 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
               {locating ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Mencari GPS...</span>
+                  <span>{t.plantingForm.gpsLocatingBtn}</span>
                 </>
               ) : (
                 <>
                   <Crosshair className="w-4 h-4" aria-hidden="true" />
-                  <span>Ambil Koordinat GPS Otomatis</span>
+                  <span>{t.plantingForm.gpsBtn}</span>
                 </>
               )}
             </button>
@@ -378,7 +378,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label htmlFor="pf-lat" className="block text-sm font-semibold text-slate-800">
-                Latitude
+                {t.plantingForm.latLabel}
               </label>
               <input
                 id="pf-lat"
@@ -388,14 +388,14 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
                 disabled={loading}
                 value={latitude}
                 onChange={(e) => setLatitude(e.target.value)}
-                placeholder="Contoh: 0.507068"
+                placeholder={t.plantingForm.latPlaceholder}
                 className="mt-1.5 w-full h-11 px-3.5 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:bg-slate-50"
               />
             </div>
 
             <div>
               <label htmlFor="pf-lng" className="block text-sm font-semibold text-slate-800">
-                Longitude
+                {t.plantingForm.lngLabel}
               </label>
               <input
                 id="pf-lng"
@@ -405,7 +405,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
                 disabled={loading}
                 value={longitude}
                 onChange={(e) => setLongitude(e.target.value)}
-                placeholder="Contoh: 101.447779"
+                placeholder={t.plantingForm.lngPlaceholder}
                 className="mt-1.5 w-full h-11 px-3.5 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:bg-slate-50"
               />
             </div>
@@ -415,7 +415,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-emerald-900">
-                  Pratinjau Titik Koordinat Lahan
+                  {t.plantingForm.previewLabel}
                 </p>
                 <a
                   href={parsedPreviewCoords.viewUrl}
@@ -429,7 +429,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
               <div className="rounded-xl border border-emerald-200 overflow-hidden bg-slate-100 h-[220px]">
                 <iframe
                   key={parsedPreviewCoords.embedUrl}
-                  title="Pratinjau Titik Koordinat Lahan"
+                  title={t.plantingForm.previewLabel}
                   src={parsedPreviewCoords.embedUrl}
                   className="w-full h-full border-0"
                   loading="lazy"
@@ -441,7 +441,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
 
           <div>
             <label htmlFor="pf-landId" className="block text-sm font-semibold text-slate-800">
-              ID Lahan / Blok Kebun
+              {t.plantingForm.landIdLabel}
             </label>
             <input
               id="pf-landId"
@@ -450,7 +450,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
               disabled={loading}
               value={landId}
               onChange={(e) => setLandId(e.target.value)}
-              placeholder="Contoh: BLOK-A12-KAMPAR"
+              placeholder={t.plantingForm.landIdPlaceholder}
               className="mt-1.5 w-full h-11 px-3.5 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:bg-slate-50"
             />
           </div>
@@ -464,14 +464,14 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Mencatat penanaman...</span>
+                  <span>{t.plantingForm.submittingBtn}</span>
                 </>
               ) : (
                 <>
                   <Sprout className="w-4 h-4" aria-hidden="true" />
                   <span>
-                    Simpan Penanaman
-                    {selectedSeedIds.length > 0 ? ` (${selectedSeedIds.length} Bibit)` : ''}
+                    {t.plantingForm.submitBtn}
+                    {selectedSeedIds.length > 0 ? ` (${selectedSeedIds.length})` : ''}
                   </span>
                 </>
               )}
@@ -484,7 +484,7 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
         <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-xs text-slate-500">Ringkasan Batch</p>
+              <p className="text-xs text-slate-500">{t.plantingForm.summaryTitle}</p>
               <p className="mt-0.5 font-mono text-base font-bold text-slate-900">
                 {selectedBatch.batchId}
               </p>
@@ -494,19 +494,22 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
 
           <dl className="space-y-3 text-xs border-t border-slate-200 pt-4">
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Varietas</dt>
-              <dd className="font-semibold text-slate-900 text-right">{selectedBatch.seedVariety}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Bibit Milik Anda</dt>
-              <dd className="font-mono font-semibold text-emerald-900 tabular-nums">
-                {eligibleSeeds.length} unit
+              <dt className="text-slate-500">{t.plantingForm.summaryVariety}</dt>
+              <dd className="font-semibold text-slate-900 text-right">
+                {selectedBatch.seedVariety}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Total Unit Batch</dt>
+              <dt className="text-slate-500">{t.plantingForm.summaryOwned}</dt>
+              <dd className="font-mono font-semibold text-emerald-900 tabular-nums">
+                {eligibleSeeds.length} {t.common.units}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate-500">{t.plantingForm.summaryTotal}</dt>
               <dd className="font-mono font-semibold text-slate-900 tabular-nums">
-                {(selectedBatch.seeds ?? []).length || selectedBatch.initialQuantity} unit
+                {(selectedBatch.seeds ?? []).length || selectedBatch.initialQuantity}{' '}
+                {t.common.units}
               </dd>
             </div>
           </dl>

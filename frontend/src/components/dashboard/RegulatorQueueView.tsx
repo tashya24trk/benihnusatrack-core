@@ -11,9 +11,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BatchStatusBadge } from '../StatusBadge';
+import { useLanguage } from '../../context/LanguageContext';
 import { api, ApiError } from '../../services/api';
 import type { Passport } from '../../types';
-import { formatDateId } from '../../utils/format';
 
 interface RegulatorQueueViewProps {
   token: string;
@@ -28,6 +28,7 @@ interface BatchReviewDraft {
 }
 
 export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQueueViewProps) {
+  const { t, fmt, formatDate } = useLanguage();
   const [drafts, setDrafts] = useState<Record<string, BatchReviewDraft>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [errorMap, setErrorMap] = useState<Record<string, string>>({});
@@ -66,7 +67,8 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
 
   const handleToggleAll = (batchId: string, seedIds: string[]) => {
     const current = getDraft(batchId);
-    const allSelected = seedIds.length > 0 && seedIds.every((id) => current.selectedIds.includes(id));
+    const allSelected =
+      seedIds.length > 0 && seedIds.every((id) => current.selectedIds.includes(id));
     updateDraft(batchId, { selectedIds: allSelected ? [] : seedIds });
   };
 
@@ -75,18 +77,12 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
     setErrorMap((prev) => ({ ...prev, [batchId]: '' }));
 
     if (current.selectedIds.length === 0) {
-      setErrorMap((prev) => ({
-        ...prev,
-        [batchId]: 'Pilih minimal 1 unit bibit yang akan diperiksa.',
-      }));
+      setErrorMap((prev) => ({ ...prev, [batchId]: t.regulatorQueue.errSelectSeed }));
       return;
     }
 
     if (decision === 'CERTIFIED' && !current.certificationNumber.trim()) {
-      setErrorMap((prev) => ({
-        ...prev,
-        [batchId]: 'Nomor Sertifikat Resmi wajib diisi sebelum mengesahkan bibit.',
-      }));
+      setErrorMap((prev) => ({ ...prev, [batchId]: t.regulatorQueue.errCertNoRequired }));
       return;
     }
 
@@ -103,16 +99,13 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
       updateDraft(batchId, { selectedIds: [], certificationNumber: '', notes: '' });
       onSuccess(
         decision === 'CERTIFIED'
-          ? `${count} bibit pada batch ${batchId} berhasil disahkan (${certNo}).`
-          : `${count} bibit pada batch ${batchId} ditolak (REJECTED).`
+          ? fmt(t.regulatorQueue.successCertified, { count, batchId, certNo })
+          : fmt(t.regulatorQueue.successRejected, { count, batchId })
       );
     } catch (err) {
       setErrorMap((prev) => ({
         ...prev,
-        [batchId]:
-          err instanceof ApiError
-            ? err.message
-            : 'Gagal memproses keputusan sertifikasi ke blockchain.',
+        [batchId]: err instanceof ApiError ? err.message : t.regulatorQueue.errDecision,
       }));
     } finally {
       setBusyKey(null);
@@ -123,10 +116,9 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
         <ShieldCheck className="w-8 h-8 text-slate-300 mx-auto mb-3" aria-hidden="true" />
-        <p className="text-sm font-semibold text-slate-700">Antrean sertifikasi kosong</p>
+        <p className="text-sm font-semibold text-slate-700">{t.regulatorQueue.emptyTitle}</p>
         <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-          Saat ini tidak ada unit bibit berstatus <span className="font-mono">SUBMITTED</span> yang
-          menunggu pemeriksaan dan penerbitan nomor sertifikat.
+          {t.regulatorQueue.emptySubtitle}
         </p>
       </div>
     );
@@ -160,11 +152,13 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                     {batch.batchId}
                   </Link>
                   <span className="text-xs font-mono font-semibold px-2 py-0.5 bg-sky-50 text-sky-900 border border-sky-200 rounded tabular-nums">
-                    {submittedSeeds.length} bibit SUBMITTED
+                    {fmt(t.regulatorQueue.submittedBadge, { count: submittedSeeds.length })}
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 mt-1">
-                  {batch.seedVariety} · Produsen: <span className="font-semibold text-slate-800">{batch.currentOwner}</span> · Disemai {formatDateId(batch.nurseryDate)}
+                  {batch.seedVariety} · {t.regulatorQueue.producerPrefix}:{' '}
+                  <span className="font-semibold text-slate-800">{batch.currentOwner}</span> ·{' '}
+                  {t.regulatorQueue.seededPrefix} {formatDate(batch.nurseryDate)}
                 </p>
               </div>
 
@@ -173,7 +167,7 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                 className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-100 w-fit shrink-0"
               >
                 <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Paspor Batch</span>
+                <span>{t.regulatorQueue.batchPassportBtn}</span>
                 <ExternalLink className="w-3 h-3 opacity-60" aria-hidden="true" />
               </Link>
             </div>
@@ -203,10 +197,12 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                     ) : (
                       <Square className="w-4 h-4 text-slate-400" aria-hidden="true" />
                     )}
-                    <span>Pilih Semua Bibit Diajukan ({submittedSeeds.length})</span>
+                    <span>
+                      {fmt(t.regulatorQueue.selectAllSubmitted, { count: submittedSeeds.length })}
+                    </span>
                   </button>
                   <span className="text-xs font-mono text-slate-600 tabular-nums">
-                    {draft.selectedIds.length} bibit dipilih
+                    {fmt(t.regulatorQueue.selectedSeeds, { count: draft.selectedIds.length })}
                   </span>
                 </div>
 
@@ -214,10 +210,10 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                   <table className="w-full text-left border-collapse">
                     <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                       <tr>
-                        <th className="py-2.5 px-4 w-10">Pilih</th>
-                        <th className="py-2.5 px-4">Kode Bibit (Seed ID)</th>
-                        <th className="py-2.5 px-4">Status</th>
-                        <th className="py-2.5 px-4">Catatan Sebelumnya</th>
+                        <th className="py-2.5 px-4 w-10">{t.regulatorQueue.colSelect}</th>
+                        <th className="py-2.5 px-4">{t.regulatorQueue.colSeedId}</th>
+                        <th className="py-2.5 px-4">{t.regulatorQueue.colStatus}</th>
+                        <th className="py-2.5 px-4">{t.regulatorQueue.colPrevNotes}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-xs">
@@ -234,7 +230,7 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                                 checked={checked}
                                 disabled={isBusy}
                                 onChange={() => handleToggleSeed(batch.batchId, seed.seedId)}
-                                aria-label={`Pilih bibit ${seed.seedId}`}
+                                aria-label={seed.seedId}
                                 className="w-4 h-4 rounded accent-emerald-900 cursor-pointer"
                               />
                             </td>
@@ -262,7 +258,8 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                     htmlFor={`cert-no-${batch.batchId}`}
                     className="block text-xs font-semibold text-slate-800"
                   >
-                    Nomor Sertifikat Resmi <span className="text-rose-600">*</span> (untuk Pengesahan)
+                    {t.regulatorQueue.certNoLabel} <span className="text-rose-600">*</span>{' '}
+                    {t.regulatorQueue.certNoRequiredNote}
                   </label>
                   <input
                     id={`cert-no-${batch.batchId}`}
@@ -272,7 +269,7 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                     onChange={(e) =>
                       updateDraft(batch.batchId, { certificationNumber: e.target.value })
                     }
-                    placeholder="Contoh: SK-BENIH-2026-088"
+                    placeholder={t.regulatorQueue.certNoPlaceholder}
                     className="mt-1.5 w-full h-10 px-3 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:bg-slate-50"
                   />
                 </div>
@@ -282,7 +279,7 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                     htmlFor={`cert-notes-${batch.batchId}`}
                     className="block text-xs font-semibold text-slate-800"
                   >
-                    Catatan Pemeriksaan
+                    {t.regulatorQueue.reviewNotesLabel}
                   </label>
                   <input
                     id={`cert-notes-${batch.batchId}`}
@@ -290,7 +287,7 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                     disabled={isBusy}
                     value={draft.notes}
                     onChange={(e) => updateDraft(batch.batchId, { notes: e.target.value })}
-                    placeholder="Contoh: Lolos verifikasi fisik dan dokumen uji mutu"
+                    placeholder={t.regulatorQueue.reviewNotesPlaceholder}
                     className="mt-1.5 w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:bg-slate-50"
                   />
                 </div>
@@ -306,12 +303,12 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                   {isRejecting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Menolak...</span>
+                      <span>{t.regulatorQueue.rejectingBtn}</span>
                     </>
                   ) : (
                     <>
                       <XCircle className="w-4 h-4" aria-hidden="true" />
-                      <span>Tolak</span>
+                      <span>{t.regulatorQueue.rejectBtn}</span>
                     </>
                   )}
                 </button>
@@ -325,13 +322,13 @@ export function RegulatorQueueView({ token, passports, onSuccess }: RegulatorQue
                   {isCertifying ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Mengesahkan sertifikat...</span>
+                      <span>{t.regulatorQueue.certifyingBtn}</span>
                     </>
                   ) : (
                     <>
                       <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                       <span>
-                        Sahkan Sertifikat
+                        {t.regulatorQueue.certifyBtn}
                         {draft.selectedIds.length > 0 ? ` (${draft.selectedIds.length})` : ''}
                       </span>
                     </>

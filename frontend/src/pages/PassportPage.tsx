@@ -20,13 +20,16 @@ import { PublicHeader } from '../components/PublicHeader';
 import { PublicFooter } from '../components/PublicFooter';
 import { BatchStatusBadge } from '../components/StatusBadge';
 import { InteractiveMap, type MapMarkerItem } from '../components/InteractiveMap';
+import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { api, ApiError } from '../services/api';
 import type { PassportDetailResponse, SeedUnit } from '../types';
-import { formatDateId, formatDateTimeId, formatNumberId, getRoleLabel } from '../utils/format';
 
 export function PassportPage() {
   const { batchId = '' } = useParams<{ batchId: string }>();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const { t, fmt, formatDate, formatDateTime, formatNumber, getRoleLabel } = useLanguage();
 
   const [lookupId, setLookupId] = useState(batchId);
   const [result, setResult] = useState<PassportDetailResponse | null>(null);
@@ -34,32 +37,38 @@ export function PassportPage() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const backTarget = isAuthenticated ? '/dashboard' : '/';
+  const backLabel = isAuthenticated ? t.passport.backToDashboard : t.passport.backToHome;
+
   useEffect(() => {
     setLookupId(batchId);
   }, [batchId]);
 
-  const fetchPassport = useCallback(async (id: string) => {
-    if (!id.trim()) {
-      setError('Kode batch atau kode bibit tidak valid.');
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await api.getPassportById(id);
-      setResult(response);
-    } catch (err) {
-      setResult(null);
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError('Terjadi kesalahan saat mengambil data paspor digital.');
+  const fetchPassport = useCallback(
+    async (id: string) => {
+      if (!id.trim()) {
+        setError(t.passport.errInvalidId);
+        setLoading(false);
+        return;
       }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await api.getPassportById(id);
+        setResult(response);
+      } catch (err) {
+        setResult(null);
+        if (err instanceof ApiError) {
+          setError(err.message);
+        } else {
+          setError(t.passport.errFetch);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [t.passport.errFetch, t.passport.errInvalidId]
+  );
 
   useEffect(() => {
     void fetchPassport(batchId);
@@ -157,11 +166,11 @@ export function PassportPage() {
         {/* Top Utility Row */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <Link
-            to="/"
+            to={backTarget}
             className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-emerald-900 transition-colors w-fit whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Kembali ke Beranda</span>
+            <span>{backLabel}</span>
           </Link>
 
           <form onSubmit={handleLookupSubmit} className="flex items-center gap-2 w-full sm:w-auto">
@@ -174,8 +183,8 @@ export function PassportPage() {
                 type="text"
                 value={lookupId}
                 onChange={(e) => setLookupId(e.target.value)}
-                placeholder="Cari Batch ID atau Seed ID..."
-                aria-label="Cari Batch ID atau Seed ID"
+                placeholder={t.passport.searchPlaceholder}
+                aria-label={t.passport.searchAria}
                 className="w-full h-10 pl-9 pr-3 text-sm font-mono bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
               />
             </div>
@@ -183,7 +192,7 @@ export function PassportPage() {
               type="submit"
               className="h-10 px-4 text-sm font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800 transition-colors whitespace-nowrap shrink-0"
             >
-              Cari
+              {t.passport.searchBtn}
             </button>
           </form>
         </div>
@@ -221,12 +230,10 @@ export function PassportPage() {
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-rose-50 text-rose-700 mb-4">
               <AlertCircle className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h1 className="text-xl font-bold text-slate-900">
-              Data Paspor Digital Tidak Dapat Dimuat
-            </h1>
+            <h1 className="text-xl font-bold text-slate-900">{t.passport.errTitle}</h1>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Kode <span className="font-mono font-semibold text-slate-900">{batchId}</span>:{' '}
-              {error}
+              {t.passport.codePrefix}{' '}
+              <span className="font-mono font-semibold text-slate-900">{batchId}</span>: {error}
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
@@ -235,13 +242,13 @@ export function PassportPage() {
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800 transition-colors"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                <span>Coba Lagi</span>
+                <span>{t.common.retry}</span>
               </button>
               <Link
-                to="/"
+                to={backTarget}
                 className="inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
               >
-                Kembali ke Beranda
+                {backLabel}
               </Link>
             </div>
           </div>
@@ -250,7 +257,7 @@ export function PassportPage() {
         {/* Loaded Passport Content */}
         {!loading && !error && passport && (
           <div className="space-y-8">
-            {/* Highlighted Individual Seed Card (when URL points to specific seedId like BATCH-2026-002-1) */}
+            {/* Highlighted Individual Seed Card */}
             {highlightedSeed && (
               <section className="bg-emerald-50 border border-emerald-300 rounded-xl p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
@@ -260,13 +267,13 @@ export function PassportPage() {
                     </div>
                     <div>
                       <p className="text-xs font-semibold text-emerald-900">
-                        Unit Bibit Spesifik yang Dipindai
+                        {t.passport.highlightedBadge}
                       </p>
                       <h2 className="mt-0.5 font-mono text-2xl font-bold text-slate-900 break-all">
                         {highlightedSeed.seedId}
                       </h2>
                       <p className="text-xs text-slate-600 mt-0.5">
-                        Bagian dari batch{' '}
+                        {t.passport.partOfBatch}{' '}
                         <Link
                           to={`/passport/${encodeURIComponent(passport.batchId)}`}
                           className="font-mono font-semibold text-emerald-900 hover:underline"
@@ -282,26 +289,26 @@ export function PassportPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-emerald-200 text-sm">
                   <div>
-                    <p className="text-xs text-slate-600">No. Sertifikat Bibit</p>
+                    <p className="text-xs text-slate-600">{t.passport.seedCertLabel}</p>
                     <p className="mt-1 font-mono font-semibold text-slate-900 break-all">
-                      {highlightedSeed.certificationNumber || 'Belum diterbitkan'}
+                      {highlightedSeed.certificationNumber || t.passport.notIssuedYet}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-slate-600">Pemilik Saat Ini</p>
+                    <p className="text-xs text-slate-600">{t.passport.currentOwnerLabel}</p>
                     <p className="mt-1 font-semibold text-slate-900">
                       {highlightedSeed.currentOwner || passport.currentOwner || '-'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-slate-600">Koordinat GPS Lahan</p>
+                    <p className="text-xs text-slate-600">{t.passport.gpsLabel}</p>
                     {activeSeedGeo ? (
                       <p className="mt-1 font-mono font-semibold text-emerald-900 tabular-nums">
                         {activeSeedGeo.landId} · {activeSeedGeo.latitude},{' '}
                         {activeSeedGeo.longitude}
                       </p>
                     ) : (
-                      <p className="mt-1 text-slate-500">Belum ditanam</p>
+                      <p className="mt-1 text-slate-500">{t.passport.notPlantedYet}</p>
                     )}
                   </div>
                 </div>
@@ -331,7 +338,7 @@ export function PassportPage() {
               <div className="bg-emerald-900 text-white px-6 sm:px-8 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                   <p className="text-xs font-medium text-emerald-200 tracking-wide">
-                    Paspor Digital Batch Bibit Kelapa Sawit
+                    {t.passport.cardEyebrow}
                   </p>
                   <h1 className="mt-1 font-mono font-bold text-2xl sm:text-3xl tracking-tight tabular-nums break-all">
                     {passport.batchId}
@@ -350,18 +357,18 @@ export function PassportPage() {
                     {result.qrCode ? (
                       <img
                         src={result.qrCode}
-                        alt={`QR Code Paspor Digital untuk ${batchId}`}
+                        alt={fmt(t.passport.qrAlt, { id: batchId })}
                         className="w-52 h-52 object-contain"
                       />
                     ) : (
                       <div className="w-52 h-52 flex items-center justify-center bg-slate-50 text-slate-400 text-xs text-center p-4 rounded-lg">
-                        QR Code belum tersedia dari server
+                        {t.passport.qrUnavailable}
                       </div>
                     )}
                   </div>
 
                   <p className="mt-3 text-xs text-slate-500 text-center lg:text-left">
-                    Pindai QR ini untuk membuka verifikasi publik tanpa login.
+                    {t.passport.qrHint}
                   </p>
 
                   <div className="mt-4 flex flex-wrap gap-2 w-full justify-center lg:justify-start">
@@ -372,7 +379,7 @@ export function PassportPage() {
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800 transition-colors whitespace-nowrap"
                       >
                         <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Unduh QR</span>
+                        <span>{t.passport.downloadQr}</span>
                       </button>
                     )}
                     <button
@@ -383,12 +390,12 @@ export function PassportPage() {
                       {copied ? (
                         <>
                           <Check className="w-3.5 h-3.5 text-emerald-800" aria-hidden="true" />
-                          <span className="text-emerald-900">Tersalin</span>
+                          <span className="text-emerald-900">{t.passport.copied}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Salin Tautan</span>
+                          <span>{t.passport.copyLink}</span>
                         </>
                       )}
                     </button>
@@ -401,27 +408,27 @@ export function PassportPage() {
                     <div>
                       <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                         <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Nomor Sertifikat Batch</span>
+                        <span>{t.passport.batchCertLabel}</span>
                       </dt>
                       <dd className="mt-1.5 font-mono text-sm font-semibold text-slate-900 break-words tabular-nums">
-                        {passport.certificationNumber || 'Diterbitkan per-bibit'}
+                        {passport.certificationNumber || t.passport.issuedPerSeed}
                       </dd>
                     </div>
 
                     <div>
                       <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                         <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Tanggal Pembibitan</span>
+                        <span>{t.passport.nurseryDateLabel}</span>
                       </dt>
                       <dd className="mt-1.5 text-sm font-semibold text-slate-900 tabular-nums">
-                        {formatDateId(passport.nurseryDate)}
+                        {formatDate(passport.nurseryDate)}
                       </dd>
                     </div>
 
                     <div>
                       <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                         <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Pemilik Awal / Batch</span>
+                        <span>{t.passport.ownerBatchLabel}</span>
                       </dt>
                       <dd className="mt-1.5 text-sm font-semibold text-slate-900 break-words">
                         {passport.currentOwner || '-'}
@@ -431,13 +438,13 @@ export function PassportPage() {
                     <div>
                       <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                         <Package className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Kuantitas Bibit</span>
+                        <span>{t.passport.quantityLabel}</span>
                       </dt>
                       <dd className="mt-1.5 text-sm font-semibold text-slate-900 tabular-nums">
-                        {formatNumberId(passport.currentQuantity)}
+                        {formatNumber(passport.currentQuantity)}
                         <span className="text-slate-500 font-normal">
                           {' '}
-                          / {formatNumberId(passport.initialQuantity)} bibit awal
+                          / {formatNumber(passport.initialQuantity)} {t.passport.initialSeedlings}
                         </span>
                       </dd>
                       <div className="mt-2 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
@@ -450,20 +457,22 @@ export function PassportPage() {
                   </div>
 
                   <div className="pt-5 border-t border-slate-200">
-                    <dt className="text-xs font-medium text-slate-500">Catatan Mutu</dt>
+                    <dt className="text-xs font-medium text-slate-500">
+                      {t.passport.qualityNotesLabel}
+                    </dt>
                     <dd className="mt-1.5 text-sm text-slate-800 leading-relaxed whitespace-pre-line">
-                      {passport.qualityNotes || 'Tidak ada catatan mutu tambahan.'}
+                      {passport.qualityNotes || t.passport.noQualityNotes}
                     </dd>
                   </div>
 
-                  {/* Interactive Map of Batch Planted Coordinates (if any & not already showing only highlighted seed) */}
+                  {/* Interactive Map of Batch Planted Coordinates */}
                   {batchMapMarkers.length > 0 && !highlightedSeed && (
                     <div className="pt-5 border-t border-slate-200 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
                           <MapPin className="w-4 h-4" aria-hidden="true" />
                           <span>
-                            Peta Lokasi Penanaman ({batchMapMarkers.length} titik tercatat)
+                            {fmt(t.passport.mapTitle, { count: batchMapMarkers.length })}
                           </span>
                         </p>
                       </div>
@@ -480,15 +489,14 @@ export function PassportPage() {
                 <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
                   <div>
                     <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-                      Daftar Status Individual Per-Bibit
+                      {t.passport.seedsSectionTitle}
                     </h2>
                     <p className="mt-1 text-sm text-slate-600">
-                      Setiap unit bibit memiliki status sertifikasi, nomor sertifikat, dan koordinat
-                      lahan masing-masing.
+                      {t.passport.seedsSectionSubtitle}
                     </p>
                   </div>
                   <span className="text-xs font-mono text-slate-500 tabular-nums">
-                    {seeds.length} unit bibit
+                    {fmt(t.passport.seedsUnitCount, { count: seeds.length })}
                   </span>
                 </div>
 
@@ -496,12 +504,12 @@ export function PassportPage() {
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                        <th className="py-3 px-5">Seed ID</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4">Nomor Sertifikat</th>
-                        <th className="py-3 px-4">Pemilik Saat Ini</th>
-                        <th className="py-3 px-4">Koordinat GPS &amp; Lahan</th>
-                        <th className="py-3 px-5 text-right">Detail</th>
+                        <th className="py-3 px-5">{t.passport.colSeedId}</th>
+                        <th className="py-3 px-4">{t.passport.colStatus}</th>
+                        <th className="py-3 px-4">{t.passport.colCertNo}</th>
+                        <th className="py-3 px-4">{t.passport.colOwner}</th>
+                        <th className="py-3 px-4">{t.passport.colGps}</th>
+                        <th className="py-3 px-5 text-right">{t.passport.colDetail}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-sm">
@@ -537,7 +545,7 @@ export function PassportPage() {
                               </Link>
                               {isHighlighted && (
                                 <span className="ml-2 text-[10px] font-sans font-semibold text-emerald-900 bg-emerald-200/70 px-1.5 py-0.5 rounded">
-                                  Dipilih
+                                  {t.passport.selectedBadge}
                                 </span>
                               )}
                             </td>
@@ -572,7 +580,7 @@ export function PassportPage() {
                                 to={`/passport/${encodeURIComponent(seed.seedId)}`}
                                 className="h-7 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50"
                               >
-                                <span>Buka</span>
+                                <span>{t.passport.openSeed}</span>
                                 <ExternalLink className="w-3 h-3 opacity-60" aria-hidden="true" />
                               </Link>
                             </td>
@@ -590,20 +598,18 @@ export function PassportPage() {
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 pb-6 border-b border-slate-200">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-                    Riwayat Rantai Pasok
+                    {t.passport.historyTitle}
                   </h2>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Catatan kronologis permanen yang diambil langsung dari buku besar jaringan.
-                  </p>
+                  <p className="mt-1 text-sm text-slate-600">{t.passport.historySubtitle}</p>
                 </div>
                 <span className="text-xs font-mono text-slate-500 tabular-nums">
-                  {passport.history?.length ?? 0} entri tercatat
+                  {fmt(t.passport.historyEntries, { count: passport.history?.length ?? 0 })}
                 </span>
               </div>
 
               {!passport.history || passport.history.length === 0 ? (
                 <p className="py-10 text-center text-sm text-slate-500">
-                  Belum ada riwayat transaksi yang tercatat untuk batch ini.
+                  {t.passport.historyEmpty}
                 </p>
               ) : (
                 <ol className="mt-6 relative">
@@ -625,20 +631,20 @@ export function PassportPage() {
                               {entry.action}
                             </h3>
                             <time className="text-xs font-mono text-slate-500 tabular-nums whitespace-nowrap">
-                              {formatDateTimeId(entry.timestamp)}
+                              {formatDateTime(entry.timestamp)}
                             </time>
                           </div>
 
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                             <span>
-                              Aktor:{' '}
+                              {t.passport.actorLabel}:{' '}
                               <span className="font-semibold text-slate-800">{entry.actorId}</span>
                             </span>
                             <span aria-hidden="true" className="text-slate-300">
                               ·
                             </span>
                             <span>
-                              Peran:{' '}
+                              {t.passport.roleLabel}:{' '}
                               <span className="font-mono font-medium text-emerald-900">
                                 {getRoleLabel(entry.actorRole)}
                               </span>
@@ -649,9 +655,9 @@ export function PassportPage() {
                                   ·
                                 </span>
                                 <span className="tabular-nums">
-                                  Jumlah:{' '}
+                                  {t.passport.quantityInline}:{' '}
                                   <span className="font-semibold text-slate-800">
-                                    {formatNumberId(entry.quantity)} bibit
+                                    {formatNumber(entry.quantity)} {t.common.seedlings}
                                   </span>
                                 </span>
                               </>
@@ -662,7 +668,7 @@ export function PassportPage() {
                                   ·
                                 </span>
                                 <span>
-                                  Lokasi:{' '}
+                                  {t.passport.locationLabel}:{' '}
                                   <span className="font-medium text-slate-800">
                                     {entry.location}
                                   </span>
@@ -673,7 +679,7 @@ export function PassportPage() {
 
                           {entry.seedIds && entry.seedIds.length > 0 && (
                             <p className="mt-2 text-xs text-slate-600 font-mono">
-                              Unit bibit: {entry.seedIds.join(', ')}
+                              {t.passport.seedUnitsLabel}: {entry.seedIds.join(', ')}
                             </p>
                           )}
 

@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, QrCode, Truck } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 import type { Passport } from '../../types';
-import { formatDateTimeId, formatNumberId, getRoleLabel } from '../../utils/format';
 
 interface DistributionHistoryViewProps {
   passports: Passport[];
@@ -21,6 +21,8 @@ interface DistributionEvent {
 }
 
 export function DistributionHistoryView({ passports }: DistributionHistoryViewProps) {
+  const { t, fmt, formatDateTime, formatNumber, getRoleLabel } = useLanguage();
+
   const events = useMemo<DistributionEvent[]>(() => {
     const rows: DistributionEvent[] = [];
     for (const batch of passports) {
@@ -58,13 +60,11 @@ export function DistributionHistoryView({ passports }: DistributionHistoryViewPr
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Riwayat Pengiriman &amp; Transfer</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Jejak kronologis seluruh perpindahan kepemilikan batch bibit yang tercatat di ledger.
-          </p>
+          <h2 className="text-base font-bold text-slate-900">{t.distributionHistory.title}</h2>
+          <p className="text-xs text-slate-500 mt-0.5">{t.distributionHistory.subtitle}</p>
         </div>
         <span className="text-xs font-mono text-slate-500 tabular-nums">
-          {events.length} transaksi distribusi
+          {fmt(t.distributionHistory.countLabel, { count: events.length })}
         </span>
       </div>
 
@@ -72,24 +72,22 @@ export function DistributionHistoryView({ passports }: DistributionHistoryViewPr
         <div className="p-12 text-center">
           <Truck className="w-8 h-8 text-slate-300 mx-auto mb-3" aria-hidden="true" />
           <p className="text-sm font-semibold text-slate-700">
-            Belum ada riwayat pengiriman tercatat
+            {t.distributionHistory.emptyTitle}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Transaksi transfer kepemilikan yang Anda lakukan akan muncul otomatis di halaman ini.
-          </p>
+          <p className="mt-1 text-xs text-slate-500">{t.distributionHistory.emptySubtitle}</p>
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-5">Waktu</th>
-                <th className="py-3 px-4">Batch ID</th>
-                <th className="py-3 px-4">Aktivitas</th>
-                <th className="py-3 px-4">Aktor &amp; Peran</th>
-                <th className="py-3 px-4 text-right">Kuantitas</th>
-                <th className="py-3 px-4">Catatan / Lokasi</th>
-                <th className="py-3 px-5 text-right">Paspor</th>
+                <th className="py-3 px-5">{t.distributionHistory.colTime}</th>
+                <th className="py-3 px-4">{t.distributionHistory.colBatchId}</th>
+                <th className="py-3 px-4">{t.distributionHistory.colActivity}</th>
+                <th className="py-3 px-4">{t.distributionHistory.colActorRole}</th>
+                <th className="py-3 px-4 text-right">{t.distributionHistory.colQty}</th>
+                <th className="py-3 px-4">{t.distributionHistory.colNotesLoc}</th>
+                <th className="py-3 px-5 text-right">{t.distributionHistory.colPassport}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
@@ -99,7 +97,7 @@ export function DistributionHistoryView({ passports }: DistributionHistoryViewPr
                   className="hover:bg-slate-50/80 transition-colors"
                 >
                   <td className="py-3.5 px-5 font-mono text-xs text-slate-600 whitespace-nowrap tabular-nums">
-                    {formatDateTimeId(ev.timestamp)}
+                    {formatDateTime(ev.timestamp)}
                   </td>
                   <td className="py-3.5 px-4 whitespace-nowrap">
                     <Link
@@ -120,7 +118,9 @@ export function DistributionHistoryView({ passports }: DistributionHistoryViewPr
                     </p>
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono text-xs font-semibold text-slate-900 whitespace-nowrap tabular-nums">
-                    {typeof ev.quantity === 'number' ? `${formatNumberId(ev.quantity)} bibit` : '-'}
+                    {typeof ev.quantity === 'number'
+                      ? `${formatNumber(ev.quantity)} ${t.common.seedlings}`
+                      : '-'}
                   </td>
                   <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs">
                     {ev.location && <p className="font-medium text-slate-800">{ev.location}</p>}

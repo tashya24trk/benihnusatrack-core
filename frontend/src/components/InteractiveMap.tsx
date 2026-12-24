@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapPin } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 export interface MapMarkerItem {
   id: string;
@@ -39,7 +40,11 @@ function createEmeraldPin(isFocused: boolean): L.DivIcon {
   });
 }
 
-function buildPopupElement(item: MapMarkerItem): HTMLElement {
+function buildPopupElement(
+  item: MapMarkerItem,
+  landLabel: string,
+  viewPassportLabel: string
+): HTMLElement {
   const container = document.createElement('div');
   container.className = 'text-xs leading-snug space-y-1 min-w-[160px]';
 
@@ -58,7 +63,7 @@ function buildPopupElement(item: MapMarkerItem): HTMLElement {
   if (item.landId) {
     const landEl = document.createElement('p');
     landEl.className = 'text-emerald-900 font-medium m-0';
-    landEl.textContent = `Lahan: ${item.landId}`;
+    landEl.textContent = `${landLabel}: ${item.landId}`;
     container.appendChild(landEl);
   }
 
@@ -72,7 +77,7 @@ function buildPopupElement(item: MapMarkerItem): HTMLElement {
     linkEl.href = item.href;
     linkEl.className =
       'inline-block mt-1 font-semibold text-emerald-800 hover:underline';
-    linkEl.textContent = 'Lihat Paspor Digital';
+    linkEl.textContent = viewPassportLabel;
     container.appendChild(linkEl);
   }
 
@@ -83,12 +88,14 @@ export function InteractiveMap({
   markers,
   heightClass = 'h-80',
   focusedId = null,
-  emptyMessage = 'Belum ada titik koordinat penanaman yang valid untuk ditampilkan di peta.',
+  emptyMessage,
 }: InteractiveMapProps) {
+  const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const markerMapRef = useRef<Record<string, L.Marker>>({});
+  const resolvedEmptyMessage = emptyMessage ?? t.map.emptyDefault;
 
   const validMarkers = useMemo(
     () =>
@@ -154,7 +161,7 @@ export function InteractiveMap({
       const marker = L.marker([item.latitude, item.longitude], {
         icon: createEmeraldPin(item.id === focusedId),
       });
-      marker.bindPopup(buildPopupElement(item));
+      marker.bindPopup(buildPopupElement(item, t.map.landLabel, t.map.viewPassport));
       marker.addTo(layer);
       markerMapRef.current[item.id] = marker;
       bounds.push([item.latitude, item.longitude]);
@@ -167,7 +174,7 @@ export function InteractiveMap({
     }
 
     window.setTimeout(() => map.invalidateSize(), 100);
-  }, [validMarkers, focusedId]);
+  }, [validMarkers, focusedId, t.map.landLabel, t.map.viewPassport]);
 
   // Fly to focused marker and open its popup
   useEffect(() => {
@@ -186,7 +193,7 @@ export function InteractiveMap({
         className={`${heightClass} w-full rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center justify-center p-6 text-center`}
       >
         <MapPin className="w-7 h-7 text-slate-300 mb-2" aria-hidden="true" />
-        <p className="text-xs sm:text-sm text-slate-500 max-w-sm">{emptyMessage}</p>
+        <p className="text-xs sm:text-sm text-slate-500 max-w-sm">{resolvedEmptyMessage}</p>
       </div>
     );
   }

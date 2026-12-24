@@ -16,9 +16,9 @@ import {
 } from 'lucide-react';
 import { Modal } from '../Modal';
 import { BatchStatusBadge } from '../StatusBadge';
+import { useLanguage } from '../../context/LanguageContext';
 import { api, ApiError } from '../../services/api';
 import type { Passport, SeedUnit, User } from '../../types';
-import { formatDateId } from '../../utils/format';
 import { formatRegulatorIdentity, isOwnedByUser } from '../../utils/ownership';
 
 interface BatchSeedsModalProps {
@@ -40,6 +40,7 @@ export function BatchSeedsModal({
   onSuccess,
   onRequestTransfer,
 }: BatchSeedsModalProps) {
+  const { t, fmt, formatDate } = useLanguage();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [step, setStep] = useState<'select' | 'choose-regulator'>('select');
 
@@ -63,7 +64,6 @@ export function BatchSeedsModal({
     [seeds]
   );
 
-  // Produsen hanya bisa mentransfer bibit berstatus CERTIFIED milik dirinya sendiri
   const transferableSeedsCount = useMemo(
     () =>
       seeds.filter((s) => {
@@ -89,14 +89,12 @@ export function BatchSeedsModal({
       setRegulators([]);
       setSelectedRegulatorId('');
       setRegulatorsError(
-        err instanceof ApiError
-          ? err.message
-          : 'Gagal memuat daftar instansi Regulator dari server.'
+        err instanceof ApiError ? err.message : t.batchSeedsModal.errLoadRegulators
       );
     } finally {
       setLoadingRegulators(false);
     }
-  }, [token]);
+  }, [token, t.batchSeedsModal.errLoadRegulators]);
 
   useEffect(() => {
     setSelectedIds([]);
@@ -134,7 +132,7 @@ export function BatchSeedsModal({
     if (!passport || selectedIds.length === 0) return;
     const chosenRegulator = regulators.find((r) => r.id === selectedRegulatorId);
     if (!chosenRegulator) {
-      setError('Pilih Instansi Regulator Tujuan terlebih dahulu.');
+      setError(t.batchSeedsModal.errPickRegulator);
       return;
     }
 
@@ -152,14 +150,14 @@ export function BatchSeedsModal({
       setSelectedIds([]);
       setStep('select');
       onSuccess(
-        `${count} unit bibit pada batch ${batchId} berhasil diajukan ke Regulator ${regulatorLabel}.`
+        fmt(t.batchSeedsModal.successSubmit, {
+          count,
+          batchId,
+          regulator: regulatorLabel,
+        })
       );
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'Gagal mengajukan sertifikasi bibit ke Regulator.'
-      );
+      setError(err instanceof ApiError ? err.message : t.batchSeedsModal.errSubmit);
     } finally {
       setSubmitting(false);
     }
@@ -173,16 +171,20 @@ export function BatchSeedsModal({
       }}
       title={
         step === 'choose-regulator'
-          ? 'Pilih Instansi Regulator Tujuan'
+          ? t.batchSeedsModal.titleRegulator
           : passport
-          ? `Detail Unit Bibit · ${passport.batchId}`
-          : 'Detail Unit Bibit'
+          ? fmt(t.batchSeedsModal.titleDetail, { batchId: passport.batchId })
+          : t.batchSeedsModal.titleDetail
       }
       description={
         step === 'choose-regulator'
-          ? `Tentukan akun Regulator yang akan memverifikasi ${selectedIds.length} unit bibit terpilih.`
+          ? fmt(t.batchSeedsModal.descRegulator, { count: selectedIds.length })
           : passport
-          ? `${passport.seedVariety} · Tanggal Pembibitan ${formatDateId(passport.nurseryDate)} · ${seeds.length} unit bibit`
+          ? fmt(t.batchSeedsModal.descDetail, {
+              variety: passport.seedVariety,
+              date: formatDate(passport.nurseryDate),
+              count: seeds.length,
+            })
           : undefined
       }
       maxWidthClass={step === 'choose-regulator' ? 'max-w-lg' : 'max-w-4xl'}
@@ -199,13 +201,12 @@ export function BatchSeedsModal({
             </div>
           )}
 
-          {/* STEP 2: Pilih Instansi Regulator Tujuan */}
           {step === 'choose-regulator' ? (
             <div className="space-y-5">
               <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-lg text-xs text-slate-700 space-y-1">
                 <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-950">
                   <ShieldCheck className="w-4 h-4 text-emerald-800" aria-hidden="true" />
-                  <span>{selectedIds.length} unit bibit siap diajukan</span>
+                  <span>{fmt(t.batchSeedsModal.readyToSubmit, { count: selectedIds.length })}</span>
                 </p>
                 <p className="font-mono text-[11px] text-slate-600 break-words">
                   {selectedIds.join(', ')}
@@ -218,7 +219,7 @@ export function BatchSeedsModal({
                     htmlFor="reg-target-select"
                     className="block text-sm font-semibold text-slate-800"
                   >
-                    Instansi Regulator Tujuan
+                    {t.batchSeedsModal.regulatorLabel}
                   </label>
                   <button
                     type="button"
@@ -230,14 +231,14 @@ export function BatchSeedsModal({
                       className={`w-3 h-3 ${loadingRegulators ? 'animate-spin' : ''}`}
                       aria-hidden="true"
                     />
-                    <span>Muat ulang</span>
+                    <span>{t.batchSeedsModal.reloadRegulators}</span>
                   </button>
                 </div>
 
                 {loadingRegulators ? (
                   <div className="h-11 px-3.5 flex items-center gap-2 text-sm text-slate-500 border border-slate-300 rounded-lg bg-slate-50">
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-800" aria-hidden="true" />
-                    <span>Memuat daftar akun Regulator...</span>
+                    <span>{t.batchSeedsModal.loadingRegulators}</span>
                   </div>
                 ) : regulatorsError ? (
                   <div className="p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg">
@@ -245,7 +246,7 @@ export function BatchSeedsModal({
                   </div>
                 ) : regulators.length === 0 ? (
                   <div className="p-3.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg">
-                    Belum ada akun Regulator yang terdaftar/disetujui di sistem.
+                    {t.batchSeedsModal.noRegulators}
                   </div>
                 ) : (
                   <select
@@ -275,7 +276,7 @@ export function BatchSeedsModal({
                   className="h-10 px-4 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
                 >
                   <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                  <span>Kembali</span>
+                  <span>{t.batchSeedsModal.backBtn}</span>
                 </button>
 
                 <button
@@ -292,19 +293,18 @@ export function BatchSeedsModal({
                   {submitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Mengajukan ke blockchain...</span>
+                      <span>{t.batchSeedsModal.sendingSubmitBtn}</span>
                     </>
                   ) : (
                     <>
                       <Send className="w-4 h-4" aria-hidden="true" />
-                      <span>Kirim Pengajuan</span>
+                      <span>{t.batchSeedsModal.sendSubmitBtn}</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
           ) : (
-            /* STEP 1: Daftar & Pilih Unit Bibit */
             <>
               {mode === 'produsen' && (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
@@ -320,10 +320,14 @@ export function BatchSeedsModal({
                       ) : (
                         <Square className="w-4 h-4 text-slate-400" aria-hidden="true" />
                       )}
-                      <span>Pilih Semua Draft ({submittableSeeds.length})</span>
+                      <span>
+                        {fmt(t.batchSeedsModal.selectAllDraft, {
+                          count: submittableSeeds.length,
+                        })}
+                      </span>
                     </button>
                     <span className="text-xs font-mono text-slate-600 tabular-nums">
-                      {selectedIds.length} dipilih
+                      {fmt(t.batchSeedsModal.selectedCount, { count: selectedIds.length })}
                     </span>
                   </div>
 
@@ -338,7 +342,11 @@ export function BatchSeedsModal({
                         className="h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 transition-colors"
                       >
                         <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Transfer ke Distributor ({transferableSeedsCount})</span>
+                        <span>
+                          {fmt(t.batchSeedsModal.transferToDist, {
+                            count: transferableSeedsCount,
+                          })}
+                        </span>
                       </button>
                     )}
 
@@ -350,7 +358,7 @@ export function BatchSeedsModal({
                     >
                       <Send className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
-                        Ajukan Sertifikasi ke Regulator
+                        {t.batchSeedsModal.submitCertBtn}
                         {selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
                       </span>
                     </button>
@@ -361,25 +369,24 @@ export function BatchSeedsModal({
               {seeds.length === 0 ? (
                 <div className="p-10 text-center border border-dashed border-slate-300 rounded-xl">
                   <p className="text-sm font-semibold text-slate-700">
-                    Data serialisasi unit bibit belum tersedia untuk batch ini
+                    {t.batchSeedsModal.noSeedsTitle}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Pastikan backend mengembalikan array <span className="font-mono">seeds</span>{' '}
-                    pada respons <span className="font-mono">GET /api/passports</span>.
-                  </p>
+                  <p className="mt-1 text-xs text-slate-500">{t.batchSeedsModal.noSeedsHint}</p>
                 </div>
               ) : (
                 <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-[55vh] overflow-y-auto">
                   <table className="w-full text-left border-collapse">
                     <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 z-10">
                       <tr>
-                        {mode === 'produsen' && <th className="py-3 px-4 w-10">Pilih</th>}
-                        <th className="py-3 px-4">Kode Bibit (Seed ID)</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4">No. Sertifikat</th>
-                        <th className="py-3 px-4">Pemilik Saat Ini</th>
-                        <th className="py-3 px-4">Lokasi GPS</th>
-                        <th className="py-3 px-4 text-right">Paspor</th>
+                        {mode === 'produsen' && (
+                          <th className="py-3 px-4 w-10">{t.batchSeedsModal.colSelect}</th>
+                        )}
+                        <th className="py-3 px-4">{t.batchSeedsModal.colSeedId}</th>
+                        <th className="py-3 px-4">{t.batchSeedsModal.colStatus}</th>
+                        <th className="py-3 px-4">{t.batchSeedsModal.colCertNo}</th>
+                        <th className="py-3 px-4">{t.batchSeedsModal.colOwner}</th>
+                        <th className="py-3 px-4">{t.batchSeedsModal.colGps}</th>
+                        <th className="py-3 px-4 text-right">{t.batchSeedsModal.colPassport}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-sm">
@@ -402,7 +409,7 @@ export function BatchSeedsModal({
                                   checked={isChecked}
                                   disabled={!isEligible}
                                   onChange={() => toggleSeed(seed.seedId)}
-                                  aria-label={`Pilih bibit ${seed.seedId}`}
+                                  aria-label={seed.seedId}
                                   className="w-4 h-4 rounded border-slate-300 text-emerald-900 accent-emerald-900 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </td>
@@ -433,7 +440,9 @@ export function BatchSeedsModal({
                               <Link
                                 to={`/passport/${encodeURIComponent(seed.seedId)}`}
                                 className="h-7 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50"
-                                title={`Buka paspor digital untuk ${seed.seedId}`}
+                                title={fmt(t.batchSeedsModal.openPassportTitle, {
+                                  seedId: seed.seedId,
+                                })}
                               >
                                 <QrCode className="w-3 h-3" aria-hidden="true" />
                                 <ExternalLink className="w-3 h-3 opacity-60" aria-hidden="true" />
@@ -453,7 +462,7 @@ export function BatchSeedsModal({
                   onClick={onClose}
                   className="h-9 px-4 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
                 >
-                  Tutup
+                  {t.common.close}
                 </button>
               </div>
             </>

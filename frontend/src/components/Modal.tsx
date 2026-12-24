@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 interface ModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ export function Modal({
   children,
   maxWidthClass = 'max-w-lg',
 }: ModalProps) {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -61,7 +63,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             className="p-1.5 text-slate-500 rounded-lg hover:text-slate-900 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 shrink-0"
-            aria-label="Tutup dialog"
+            aria-label={t.common.closeDialog}
           >
             <X className="w-5 h-5" />
           </button>

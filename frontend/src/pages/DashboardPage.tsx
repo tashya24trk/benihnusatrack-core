@@ -29,6 +29,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { AccountStatusBadge, BatchStatusBadge } from '../components/StatusBadge';
 import { InteractiveMap, type MapMarkerItem } from '../components/InteractiveMap';
 import { BatchSeedsModal } from '../components/dashboard/BatchSeedsModal';
@@ -41,9 +42,9 @@ import { DistributionHistoryView } from '../components/dashboard/DistributionHis
 import { PlantedLandsView } from '../components/dashboard/PlantedLandsView';
 import { AccountSettingsView } from '../components/dashboard/AccountSettingsView';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { api, ApiError } from '../services/api';
 import type { BatchStatus, Passport, User, UserRole } from '../types';
-import { formatDateId, formatNumberId, getRoleLabel } from '../utils/format';
 import { formatReceiverIdentity, isOwnedByUser } from '../utils/ownership';
 
 type TabId =
@@ -62,134 +63,42 @@ type TabId =
   | 'farmer-ledger'
   | 'account-settings';
 
-interface SidebarTabConfig {
+interface SidebarTabDef {
   id: TabId;
-  label: string;
-  title: string;
-  subtitle: string;
+  translationKey: keyof ReturnType<typeof useLanguage>['t']['dashboard']['tabs'];
   Icon: LucideIcon;
   badgeKey?: 'pendingUsers' | 'submittedSeeds';
 }
 
-const ROLE_TABS: Record<UserRole, SidebarTabConfig[]> = {
+const ROLE_TAB_DEFS: Record<UserRole, SidebarTabDef[]> = {
   ADMIN: [
-    {
-      id: 'admin-users',
-      label: 'Manajemen Akun Aktor',
-      title: 'Manajemen Akun Aktor',
-      subtitle: 'Tinjau, setujui, atau tolak pendaftaran akun organisasi baru.',
-      Icon: Users,
-      badgeKey: 'pendingUsers',
-    },
-    {
-      id: 'admin-monitor',
-      label: 'Monitoring Semua Batch',
-      title: 'Monitoring Semua Batch',
-      subtitle:
-        'Pantau seluruh Digital Passport di blockchain beserta peta sebaran lahan yang sudah ditanam.',
-      Icon: Layers,
-    },
+    { id: 'admin-users', translationKey: 'adminUsers', Icon: Users, badgeKey: 'pendingUsers' },
+    { id: 'admin-monitor', translationKey: 'adminMonitor', Icon: Layers },
   ],
   PRODUSEN: [
-    {
-      id: 'produsen-batches',
-      label: 'Batch Pembibitan',
-      title: 'Batch Pembibitan',
-      subtitle:
-        'Klik sebuah batch untuk melihat unit bibit (seeds) dan mengajukan sertifikasi ke Regulator.',
-      Icon: Sprout,
-    },
-    {
-      id: 'produsen-register',
-      label: 'Registrasi Batch Baru',
-      title: 'Registrasi Batch Baru',
-      subtitle:
-        'Kode batch & serialisasi per-bibit otomatis dibuat sistem. Nomor sertifikat diterbitkan Regulator.',
-      Icon: ClipboardCheck,
-    },
-    {
-      id: 'produsen-qr',
-      label: 'Cetak QR Code',
-      title: 'Cetak QR Code',
-      subtitle: 'Galeri kartu QR Code per batch yang dapat langsung diunduh atau dicetak.',
-      Icon: QrCode,
-    },
+    { id: 'produsen-batches', translationKey: 'produsenBatches', Icon: Sprout },
+    { id: 'produsen-register', translationKey: 'produsenRegister', Icon: ClipboardCheck },
+    { id: 'produsen-qr', translationKey: 'produsenQr', Icon: QrCode },
   ],
   REGULATOR: [
     {
       id: 'regulator-queue',
-      label: 'Antrean Sertifikasi',
-      title: 'Antrean Sertifikasi',
-      subtitle:
-        'Periksa unit bibit berstatus SUBMITTED, terbitkan nomor sertifikat resmi, atau tolak.',
+      translationKey: 'regulatorQueue',
       Icon: ShieldCheck,
       badgeKey: 'submittedSeeds',
     },
-    {
-      id: 'regulator-archive',
-      label: 'Arsip Tersertifikasi',
-      title: 'Arsip Tersertifikasi',
-      subtitle: 'Daftar batch yang memuat bibit berstatus CERTIFIED, DISTRIBUTED, atau PLANTED.',
-      Icon: Archive,
-    },
+    { id: 'regulator-archive', translationKey: 'regulatorArchive', Icon: Archive },
   ],
   DISTRIBUTOR: [
-    {
-      id: 'distributor-stock',
-      label: 'Stok Siap Distribusi',
-      title: 'Stok Siap Distribusi',
-      subtitle: 'Pilih unit bibit CERTIFIED atau DISTRIBUTED untuk ditransfer kepemilikannya.',
-      Icon: Truck,
-    },
-    {
-      id: 'distributor-history',
-      label: 'Log Pengiriman',
-      title: 'Log Pengiriman',
-      subtitle: 'Riwayat transaksi perpindahan kepemilikan dan pengiriman bibit.',
-      Icon: History,
-    },
-    {
-      id: 'distributor-ledger',
-      label: 'Buku Besar Jaringan',
-      title: 'Buku Besar Jaringan (Read-Only)',
-      subtitle:
-        'Transparansi seluruh batch dan transaksi bibit di jaringan blockchain tanpa aksi ubah data.',
-      Icon: BookOpen,
-    },
+    { id: 'distributor-stock', translationKey: 'distributorStock', Icon: Truck },
+    { id: 'distributor-history', translationKey: 'distributorHistory', Icon: History },
+    { id: 'distributor-ledger', translationKey: 'distributorLedger', Icon: BookOpen },
   ],
   FARMER: [
-    {
-      id: 'farmer-plant',
-      label: 'Catat Penanaman & GPS',
-      title: 'Catat Penanaman & GPS',
-      subtitle:
-        'Pilih unit bibit DISTRIBUTED atau CERTIFIED lalu catat ID lahan & koordinat GPS otomatis.',
-      Icon: MapPin,
-    },
-    {
-      id: 'farmer-lands',
-      label: 'Peta & Lahan Tertanam',
-      title: 'Peta & Lahan Tertanam',
-      subtitle: 'Visualisasi peta interaktif dan daftar bibit berstatus PLANTED.',
-      Icon: Sprout,
-    },
-    {
-      id: 'farmer-ledger',
-      label: 'Buku Besar Jaringan',
-      title: 'Buku Besar Jaringan (Read-Only)',
-      subtitle:
-        'Transparansi seluruh batch dan transaksi bibit di jaringan blockchain tanpa aksi ubah data.',
-      Icon: BookOpen,
-    },
+    { id: 'farmer-plant', translationKey: 'farmerPlant', Icon: MapPin },
+    { id: 'farmer-lands', translationKey: 'farmerLands', Icon: Sprout },
+    { id: 'farmer-ledger', translationKey: 'farmerLedger', Icon: BookOpen },
   ],
-};
-
-const SETTINGS_TAB_CONFIG: SidebarTabConfig = {
-  id: 'account-settings',
-  label: 'Pengaturan Akun',
-  title: 'Pengaturan Akun',
-  subtitle: 'Perbarui informasi profil organisasi atau ganti kata sandi akun Anda.',
-  Icon: Settings,
 };
 
 function hasSeedWithStatus(batch: Passport, statuses: string[]): boolean {
@@ -203,18 +112,37 @@ function hasSeedWithStatus(batch: Passport, statuses: string[]): boolean {
 export function DashboardPage() {
   const navigate = useNavigate();
   const { token, user, isAuthenticated, logout } = useAuth();
+  const {
+    t,
+    fmt,
+    formatDate,
+    formatNumber,
+    getRoleLabel,
+    getStatusLabel,
+    getAccountStatusLabel,
+  } = useLanguage();
 
-  const roleTabs = useMemo(() => (user ? ROLE_TABS[user.role] ?? [] : []), [user]);
+  const roleTabs = useMemo(
+    () =>
+      user
+        ? (ROLE_TAB_DEFS[user.role] ?? []).map((def) => ({
+            ...def,
+            ...t.dashboard.tabs[def.translationKey],
+          }))
+        : [],
+    [user, t]
+  );
+
   const [activeTab, setActiveTab] = useState<TabId>(() =>
-    user ? (ROLE_TABS[user.role]?.[0]?.id ?? 'produsen-batches') : 'produsen-batches'
+    user ? (ROLE_TAB_DEFS[user.role]?.[0]?.id ?? 'produsen-batches') : 'produsen-batches'
   );
 
   useEffect(() => {
     if (!user) return;
     if (activeTab === 'account-settings') return;
-    const valid = ROLE_TABS[user.role]?.some((t) => t.id === activeTab);
-    if (!valid && ROLE_TABS[user.role]?.length) {
-      setActiveTab(ROLE_TABS[user.role][0].id);
+    const valid = ROLE_TAB_DEFS[user.role]?.some((tab) => tab.id === activeTab);
+    if (!valid && ROLE_TAB_DEFS[user.role]?.length) {
+      setActiveTab(ROLE_TAB_DEFS[user.role][0].id);
     }
   }, [user, activeTab]);
 
@@ -271,7 +199,7 @@ export function DashboardPage() {
           setUsersError(
             usersRes.reason instanceof ApiError
               ? usersRes.reason.message
-              : 'Gagal memuat daftar akun pengguna.'
+              : t.dashboard.admin.errLoadUsers
           );
         }
 
@@ -281,7 +209,7 @@ export function DashboardPage() {
           setPassportsError(
             passportsRes.reason instanceof ApiError
               ? passportsRes.reason.message
-              : 'Gagal memuat data monitoring batch.'
+              : t.dashboard.admin.errLoadMonitor
           );
         }
       } else {
@@ -295,12 +223,20 @@ export function DashboardPage() {
         return;
       }
       setPassportsError(
-        err instanceof ApiError ? err.message : 'Gagal memuat data batch dari server backend.'
+        err instanceof ApiError ? err.message : t.dashboard.admin.errLoadBatches
       );
     } finally {
       setLoading(false);
     }
-  }, [token, user, logout, navigate]);
+  }, [
+    token,
+    user,
+    logout,
+    navigate,
+    t.dashboard.admin.errLoadBatches,
+    t.dashboard.admin.errLoadMonitor,
+    t.dashboard.admin.errLoadUsers,
+  ]);
 
   useEffect(() => {
     void loadData();
@@ -332,15 +268,16 @@ export function DashboardPage() {
       await api.updateUserStatus(token, targetUser.id, status);
       setNotice({
         type: 'success',
-        text: `Akun ${targetUser.name} berhasil diubah menjadi ${
-          status === 'APPROVED' ? 'Disetujui (APPROVED)' : 'Ditolak (REJECTED)'
-        }.`,
+        text: fmt(t.dashboard.admin.userStatusUpdated, {
+          name: targetUser.name,
+          status: getAccountStatusLabel(status),
+        }),
       });
       await loadData();
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Gagal memperbarui status akun pengguna.',
+        text: err instanceof ApiError ? err.message : t.dashboard.admin.errUpdateUser,
       });
     } finally {
       setUpdatingUserId(null);
@@ -371,7 +308,6 @@ export function DashboardPage() {
     [adminUsers]
   );
 
-  // Badge count for REGULATOR: total SUBMITTED seedlings across all batches
   const submittedSeedsCount = useMemo(() => {
     return passports.reduce((total, batch) => {
       const submittedInBatch = (batch.seeds ?? []).filter(
@@ -382,11 +318,11 @@ export function DashboardPage() {
   }, [passports]);
 
   const producerOwnedBatches = useMemo(
-    () => passports.filter((batch) => isOwnedByUser(batch.producerName || batch.currentOwner, user)),
+    () =>
+      passports.filter((batch) => isOwnedByUser(batch.producerName || batch.currentOwner, user)),
     [passports, user]
   );
 
-  // Admin map markers from both individual planted seeds & batch-level coordinates
   const plantedMapMarkers = useMemo<MapMarkerItem[]>(() => {
     const items: MapMarkerItem[] = [];
     for (const batch of passports) {
@@ -398,7 +334,7 @@ export function DashboardPage() {
             latitude: Number(seed.geoTaggedLocation!.latitude),
             longitude: Number(seed.geoTaggedLocation!.longitude),
             title: seed.seedId,
-            subtitle: `${batch.seedVariety} · Batch ${batch.batchId}`,
+            subtitle: `${batch.seedVariety} · ${t.common.batchId} ${batch.batchId}`,
             landId: seed.geoTaggedLocation!.landId,
             href: `/passport/${encodeURIComponent(seed.seedId)}`,
           });
@@ -409,21 +345,21 @@ export function DashboardPage() {
           latitude: Number(batch.geoTaggedLocation.latitude),
           longitude: Number(batch.geoTaggedLocation.longitude),
           title: batch.batchId,
-          subtitle: `${batch.seedVariety} · ${formatNumberId(
+          subtitle: `${batch.seedVariety} · ${formatNumber(
             batch.currentQuantity || batch.initialQuantity
-          )} bibit`,
+          )} ${t.common.seedlings}`,
           landId: batch.geoTaggedLocation.landId,
           href: `/passport/${encodeURIComponent(batch.batchId)}`,
         });
       }
     }
     return items;
-  }, [passports]);
+  }, [passports, formatNumber, t.common.batchId, t.common.seedlings]);
 
   const activeTabConfig =
     activeTab === 'account-settings'
-      ? SETTINGS_TAB_CONFIG
-      : roleTabs.find((t) => t.id === activeTab) ?? roleTabs[0];
+      ? { id: 'account-settings' as TabId, ...t.dashboard.tabs.accountSettings, Icon: Settings }
+      : roleTabs.find((tab) => tab.id === activeTab) ?? roleTabs[0];
 
   const getBadgeCount = (key?: 'pendingUsers' | 'submittedSeeds'): number | null => {
     if (key === 'pendingUsers') return pendingUsersCount;
@@ -448,6 +384,7 @@ export function DashboardPage() {
           item.seedVariety?.toLowerCase().includes(q) ||
           item.certificationNumber?.toLowerCase().includes(q) ||
           item.currentOwner?.toLowerCase().includes(q) ||
+          item.producerName?.toLowerCase().includes(q) ||
           (item.seeds ?? []).some((s) => s.seedId.toLowerCase().includes(q))
         );
       });
@@ -523,8 +460,8 @@ export function DashboardPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari batch, seed ID, varietas..."
-              aria-label="Cari batch bibit"
+              placeholder={t.dashboard.table.searchPlaceholder}
+              aria-label={t.dashboard.table.searchAria}
               className="w-full h-10 pl-9 pr-3 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
             />
           </div>
@@ -542,13 +479,13 @@ export function DashboardPage() {
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {opt === 'ALL' ? 'Semua' : opt}
+                  {opt === 'ALL' ? t.common.all : getStatusLabel(opt)}
                 </button>
               ))}
             </div>
           ) : (
             <span className="text-xs font-mono text-slate-500 tabular-nums whitespace-nowrap">
-              {displayed.length} batch ditampilkan
+              {fmt(t.dashboard.table.batchesShown, { count: displayed.length })}
             </span>
           )}
         </div>
@@ -571,12 +508,12 @@ export function DashboardPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-3 px-5">Batch ID &amp; Varietas</th>
-                  <th className="py-3 px-4">Unit Bibit</th>
-                  <th className="py-3 px-4">Tanggal Semai</th>
-                  <th className="py-3 px-4">Pemilik Saat Ini</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-5 text-right">Aksi</th>
+                  <th className="py-3 px-5">{t.dashboard.table.colBatchVariety}</th>
+                  <th className="py-3 px-4">{t.dashboard.table.colSeeds}</th>
+                  <th className="py-3 px-4">{t.dashboard.table.colNurseryDate}</th>
+                  <th className="py-3 px-4">{t.dashboard.table.colOwner}</th>
+                  <th className="py-3 px-4">{t.dashboard.table.colStatus}</th>
+                  <th className="py-3 px-5 text-right">{t.dashboard.table.colActions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -626,32 +563,34 @@ export function DashboardPage() {
                       </td>
                       <td className="py-3.5 px-4 text-xs whitespace-nowrap tabular-nums">
                         <p className="font-mono font-semibold text-slate-900">
-                          {seedList.length || item.initialQuantity} unit
+                          {seedList.length || item.initialQuantity} {t.common.units}
                         </p>
                         {canProducerManage && draftCount > 0 && (
                           <p className="text-[11px] text-amber-800 font-medium mt-0.5">
-                            {draftCount} siap diajukan
+                            {fmt(t.dashboard.table.readyToSubmit, { count: draftCount })}
                           </p>
                         )}
                         {canProducerManage && producerCertifiedOwnedCount > 0 && (
                           <p className="text-[11px] text-emerald-800 font-medium mt-0.5">
-                            {producerCertifiedOwnedCount} CERTIFIED siap kirim
+                            {fmt(t.dashboard.table.certifiedReady, {
+                              count: producerCertifiedOwnedCount,
+                            })}
                           </p>
                         )}
                         {actionMode === 'distributor' && (
                           <p className="text-[11px] text-emerald-800 font-medium mt-0.5">
-                            {distributorOwnedCount} milik Anda
+                            {fmt(t.dashboard.table.ownedByYou, { count: distributorOwnedCount })}
                           </p>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap tabular-nums">
-                        {formatDateId(item.nurseryDate)}
+                        {formatDate(item.nurseryDate)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-800 whitespace-nowrap">
                         <p className="text-sm text-slate-800">{item.currentOwner || '-'}</p>
                         {actionMode === 'ledger' && (
                           <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded">
-                            Pemilik asli: {originalOwner}
+                            {fmt(t.dashboard.table.originalOwnerBadge, { owner: originalOwner })}
                           </span>
                         )}
                       </td>
@@ -670,7 +609,7 @@ export function DashboardPage() {
                               className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 rounded-md hover:bg-emerald-50 transition-colors"
                             >
                               <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Lihat Paspor Publik (Read-Only)</span>
+                              <span>{t.dashboard.table.viewPublicReadOnly}</span>
                             </Link>
                           ) : (
                             <>
@@ -681,7 +620,7 @@ export function DashboardPage() {
                                   className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-md hover:bg-emerald-800 transition-colors"
                                 >
                                   <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>Kelola Bibit</span>
+                                  <span>{t.dashboard.table.manageSeeds}</span>
                                 </button>
                               )}
 
@@ -692,7 +631,7 @@ export function DashboardPage() {
                                   className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-md hover:bg-emerald-100 transition-colors"
                                 >
                                   <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>Transfer</span>
+                                  <span>{t.dashboard.table.transfer}</span>
                                 </button>
                               )}
 
@@ -703,7 +642,7 @@ export function DashboardPage() {
                                   className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-md hover:bg-emerald-800 transition-colors"
                                 >
                                   <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>Transfer ke Farmer</span>
+                                  <span>{t.dashboard.table.transferToFarmer}</span>
                                 </button>
                               )}
 
@@ -718,10 +657,12 @@ export function DashboardPage() {
                                     window.scrollTo({ top: 0, behavior: 'smooth' });
                                   }}
                                   className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100 transition-colors"
-                                  title="Fokuskan lokasi batch ini di peta"
+                                  title={t.dashboard.table.focusMapTitle}
                                 >
                                   <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span className="hidden xl:inline">Peta</span>
+                                  <span className="hidden xl:inline">
+                                    {t.dashboard.table.focusMap}
+                                  </span>
                                 </button>
                               )}
 
@@ -732,14 +673,16 @@ export function DashboardPage() {
                                   className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
                                 >
                                   <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span className="hidden xl:inline">Bibit</span>
+                                  <span className="hidden xl:inline">
+                                    {t.dashboard.table.seedsBtn}
+                                  </span>
                                 </button>
                               )}
 
                               <Link
                                 to={`/passport/${encodeURIComponent(item.batchId)}`}
                                 className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
-                                title="Lihat Digital Passport dan QR Code"
+                                title={t.dashboard.table.passportTitle}
                               >
                                 <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
                                 <ExternalLink className="w-3 h-3 opacity-60" aria-hidden="true" />
@@ -783,25 +726,29 @@ export function DashboardPage() {
               className="inline-flex items-center gap-2.5 text-base font-display font-bold tracking-tight text-white whitespace-nowrap"
             >
               <BrandMark className="w-6 h-6 text-emerald-700" />
-              <span>BenihNusa Track</span>
+              <span>{t.common.appName}</span>
             </Link>
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden p-1.5 text-emerald-200 hover:text-white rounded"
-              aria-label="Tutup menu"
+              aria-label={t.dashboard.closeMenu}
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="px-5 pt-5 pb-2">
+          <div className="px-4 pt-4 pb-1">
+            <LanguageSwitcher variant="dark" fullWidth />
+          </div>
+
+          <div className="px-5 pt-4 pb-2">
             <p className="text-[11px] font-medium text-emerald-300/80 tracking-wide">
-              Panel Kerja · {getRoleLabel(user.role)}
+              {t.dashboard.workspacePanel} · {getRoleLabel(user.role)}
             </p>
           </div>
 
-          <nav className="px-3 pb-4 space-y-1 overflow-y-auto" aria-label="Navigasi Dashboard">
+          <nav className="px-3 pb-4 space-y-1 overflow-y-auto" aria-label={t.dashboard.workspacePanel}>
             {roleTabs.map((tab) => {
               const isActive = activeTab === tab.id;
               const badgeCount = getBadgeCount(tab.badgeKey);
@@ -840,8 +787,8 @@ export function DashboardPage() {
                       }`}
                       title={
                         tab.badgeKey === 'pendingUsers'
-                          ? `${badgeCount} akun menunggu persetujuan`
-                          : `${badgeCount} bibit menunggu sertifikasi`
+                          ? fmt(t.dashboard.pendingUsersTip, { count: badgeCount })
+                          : fmt(t.dashboard.submittedSeedsTip, { count: badgeCount })
                       }
                     >
                       {badgeCount}
@@ -879,7 +826,7 @@ export function DashboardPage() {
               }`}
               aria-hidden="true"
             />
-            <span className="truncate">Pengaturan Akun</span>
+            <span className="truncate">{t.dashboard.accountSettings}</span>
           </button>
 
           <Link
@@ -888,7 +835,7 @@ export function DashboardPage() {
           >
             <span className="inline-flex items-center gap-2.5 truncate">
               <QrCode className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
-              <span className="truncate">Cek Paspor Publik</span>
+              <span className="truncate">{t.dashboard.checkPublicPassport}</span>
             </span>
             <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
           </Link>
@@ -899,7 +846,7 @@ export function DashboardPage() {
             className="w-full h-10 px-3 inline-flex items-center justify-center gap-2 text-sm font-semibold text-emerald-950 bg-emerald-50 rounded-lg hover:bg-white transition-colors"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
-            <span>Keluar</span>
+            <span>{t.common.logout}</span>
           </button>
         </div>
       </aside>
@@ -912,7 +859,7 @@ export function DashboardPage() {
               type="button"
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden inline-flex items-center justify-center w-10 h-10 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50"
-              aria-label="Buka menu navigasi"
+              aria-label={t.dashboard.openMenu}
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -921,7 +868,7 @@ export function DashboardPage() {
                 {getRoleLabel(user.role)} · {user.organization}
               </p>
               <h1 className="text-base sm:text-lg font-display font-bold text-slate-900 truncate">
-                {activeTabConfig?.title || 'Dashboard'}
+                {activeTabConfig?.title || t.common.dashboard}
               </h1>
             </div>
           </div>
@@ -938,7 +885,7 @@ export function DashboardPage() {
                   className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
-                <span className="hidden sm:inline">Muat Ulang</span>
+                <span className="hidden sm:inline">{t.common.reload}</span>
               </button>
             )}
 
@@ -949,7 +896,7 @@ export function DashboardPage() {
                 className="h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800 transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Registrasi Batch</span>
+                <span className="hidden sm:inline">{t.dashboard.quickRegisterBtn}</span>
               </button>
             )}
           </div>
@@ -981,7 +928,7 @@ export function DashboardPage() {
                 type="button"
                 onClick={() => setNotice(null)}
                 className="p-0.5 opacity-70 hover:opacity-100"
-                aria-label="Tutup notifikasi"
+                aria-label={t.common.closeNotice}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -996,7 +943,7 @@ export function DashboardPage() {
               <div className="flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-rose-700 mt-0.5 shrink-0" aria-hidden="true" />
                 <div>
-                  <p className="text-sm font-bold text-slate-900">Gagal Memuat Data</p>
+                  <p className="text-sm font-bold text-slate-900">{t.dashboard.loadErrorTitle}</p>
                   <p className="mt-0.5 text-sm text-slate-600">{activeBannerError}</p>
                 </div>
               </div>
@@ -1006,14 +953,13 @@ export function DashboardPage() {
                 className="h-9 px-4 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800 whitespace-nowrap shrink-0"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Coba Lagi</span>
+                <span>{t.common.retry}</span>
               </button>
             </div>
           )}
 
           {/* ================= TAB CONTENTS ================= */}
 
-          {/* SHARED: Pengaturan Akun */}
           {activeTab === 'account-settings' && <AccountSettingsView />}
 
           {/* 1A. ADMIN: Manajemen Akun Aktor */}
@@ -1021,25 +967,25 @@ export function DashboardPage() {
             <>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
-                  <p className="text-xs text-slate-500">Total Akun</p>
+                  <p className="text-xs text-slate-500">{t.dashboard.admin.totalAccounts}</p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-slate-900">
                     {adminUsers.length}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
-                  <p className="text-xs text-slate-500">Menunggu (PENDING)</p>
+                  <p className="text-xs text-slate-500">{t.dashboard.admin.pendingAccounts}</p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700">
                     {userStatusCounts.PENDING || 0}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
-                  <p className="text-xs text-slate-500">Disetujui</p>
+                  <p className="text-xs text-slate-500">{t.dashboard.admin.approvedAccounts}</p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-800">
                     {userStatusCounts.APPROVED || 0}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
-                  <p className="text-xs text-slate-500">Ditolak</p>
+                  <p className="text-xs text-slate-500">{t.dashboard.admin.rejectedAccounts}</p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-rose-700">
                     {userStatusCounts.REJECTED || 0}
                   </p>
@@ -1048,9 +994,11 @@ export function DashboardPage() {
 
               <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-                  <h2 className="text-base font-bold text-slate-900">Daftar Akun Organisasi</h2>
+                  <h2 className="text-base font-bold text-slate-900">
+                    {t.dashboard.admin.orgAccountsTitle}
+                  </h2>
                   <span className="text-xs font-mono text-slate-500 tabular-nums">
-                    {adminUsers.length} akun
+                    {fmt(t.dashboard.admin.accountCount, { count: adminUsers.length })}
                   </span>
                 </div>
 
@@ -1063,9 +1011,11 @@ export function DashboardPage() {
                 ) : adminUsers.length === 0 ? (
                   <div className="p-12 text-center">
                     <Users className="w-8 h-8 text-slate-300 mx-auto mb-3" aria-hidden="true" />
-                    <p className="text-sm font-semibold text-slate-700">Belum ada data pengguna</p>
+                    <p className="text-sm font-semibold text-slate-700">
+                      {t.dashboard.admin.noUsersTitle}
+                    </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Akun baru yang mendaftar melalui halaman registrasi akan tampil di sini.
+                      {t.dashboard.admin.noUsersSubtitle}
                     </p>
                   </div>
                 ) : (
@@ -1073,19 +1023,22 @@ export function DashboardPage() {
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                          <th className="py-3 px-5">Nama</th>
-                          <th className="py-3 px-4">Email</th>
-                          <th className="py-3 px-4">Organisasi</th>
-                          <th className="py-3 px-4">Peran</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-5 text-right">Aksi</th>
+                          <th className="py-3 px-5">{t.dashboard.admin.colName}</th>
+                          <th className="py-3 px-4">{t.dashboard.admin.colEmail}</th>
+                          <th className="py-3 px-4">{t.dashboard.admin.colOrg}</th>
+                          <th className="py-3 px-4">{t.dashboard.admin.colRole}</th>
+                          <th className="py-3 px-4">{t.dashboard.admin.colStatus}</th>
+                          <th className="py-3 px-5 text-right">{t.dashboard.admin.colActions}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-sm">
                         {adminUsers.map((rowUser) => {
                           const isBusy = updatingUserId === rowUser.id;
                           return (
-                            <tr key={rowUser.id} className="hover:bg-slate-50/80 transition-colors">
+                            <tr
+                              key={rowUser.id}
+                              className="hover:bg-slate-50/80 transition-colors"
+                            >
                               <td className="py-3.5 px-5 font-semibold text-slate-900 whitespace-nowrap">
                                 {rowUser.name}
                               </td>
@@ -1096,7 +1049,7 @@ export function DashboardPage() {
                                 {rowUser.organization}
                               </td>
                               <td className="py-3.5 px-4 font-mono text-xs font-semibold text-emerald-900 whitespace-nowrap">
-                                {rowUser.role}
+                                {getRoleLabel(rowUser.role)}
                               </td>
                               <td className="py-3.5 px-4 whitespace-nowrap">
                                 <AccountStatusBadge status={rowUser.status} />
@@ -1114,7 +1067,7 @@ export function DashboardPage() {
                                     ) : (
                                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
                                     )}
-                                    <span>Approve</span>
+                                    <span>{t.dashboard.admin.approve}</span>
                                   </button>
                                   <button
                                     type="button"
@@ -1127,7 +1080,7 @@ export function DashboardPage() {
                                     ) : (
                                       <X className="w-3.5 h-3.5" aria-hidden="true" />
                                     )}
-                                    <span>Reject</span>
+                                    <span>{t.dashboard.admin.reject}</span>
                                   </button>
                                 </div>
                               </td>
@@ -1147,31 +1100,33 @@ export function DashboardPage() {
             <>
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
-                  <p className="text-xs text-slate-500">Total Batch</p>
+                  <p className="text-xs text-slate-500">{t.dashboard.admin.totalBatches}</p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-slate-900">
                     {passports.length}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
-                  <p className="text-xs text-slate-500">DRAFT / SUBMITTED</p>
+                  <p className="text-xs text-slate-500">
+                    {getStatusLabel('DRAFT')} / {getStatusLabel('SUBMITTED')}
+                  </p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-slate-700">
                     {(statusCounts.DRAFT || 0) + (statusCounts.SUBMITTED || 0)}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
-                  <p className="text-xs text-slate-500">CERTIFIED</p>
+                  <p className="text-xs text-slate-500">{getStatusLabel('CERTIFIED')}</p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-800">
                     {statusCounts.CERTIFIED || 0}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
-                  <p className="text-xs text-slate-500">DISTRIBUTED</p>
+                  <p className="text-xs text-slate-500">{getStatusLabel('DISTRIBUTED')}</p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700">
                     {statusCounts.DISTRIBUTED || 0}
                   </p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4 col-span-2 lg:col-span-1">
-                  <p className="text-xs text-slate-500">PLANTED</p>
+                  <p className="text-xs text-slate-500">{getStatusLabel('PLANTED')}</p>
                   <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-950">
                     {statusCounts.PLANTED || 0}
                   </p>
@@ -1182,28 +1137,28 @@ export function DashboardPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div>
                     <h2 className="text-base font-bold text-slate-900">
-                      Peta Sebaran Bibit Tertanam
+                      {t.dashboard.admin.mapTitle}
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Visualisasi seluruh titik koordinat GPS dari unit bibit yang telah ditanam.
+                      {t.dashboard.admin.mapSubtitle}
                     </p>
                   </div>
                   <span className="text-xs font-mono font-semibold text-emerald-900 tabular-nums">
-                    {plantedMapMarkers.length} lokasi terpetakan
+                    {fmt(t.dashboard.admin.mappedLocations, { count: plantedMapMarkers.length })}
                   </span>
                 </div>
                 <InteractiveMap
                   markers={plantedMapMarkers}
                   heightClass="h-[340px]"
                   focusedId={adminFocusedBatchId}
-                  emptyMessage="Belum ada unit bibit berstatus PLANTED yang memiliki koordinat GPS."
+                  emptyMessage={t.dashboard.admin.mapEmpty}
                 />
               </section>
 
               {renderBatchTable({
                 items: passports,
-                emptyTitle: 'Belum ada Digital Passport tercatat',
-                emptySubtitle: 'Batch bibit yang didaftarkan produsen akan terpantau di tabel ini.',
+                emptyTitle: t.dashboard.admin.adminEmptyTitle,
+                emptySubtitle: t.dashboard.admin.adminEmptySubtitle,
                 showStatusFilter: true,
                 actionMode: 'admin-monitor',
               })}
@@ -1227,7 +1182,7 @@ export function DashboardPage() {
                   }`}
                 >
                   <Sprout className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Batch Milik Saya</span>
+                  <span>{t.dashboard.producer.tabMine}</span>
                   <span
                     className={`px-1.5 py-0.5 text-[11px] font-mono rounded tabular-nums ${
                       producerView === 'mine'
@@ -1252,7 +1207,7 @@ export function DashboardPage() {
                   }`}
                 >
                   <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Buku Besar Jaringan (Semua PT)</span>
+                  <span>{t.dashboard.producer.tabLedger}</span>
                   <span
                     className={`px-1.5 py-0.5 text-[11px] font-mono rounded tabular-nums ${
                       producerView === 'ledger'
@@ -1268,18 +1223,16 @@ export function DashboardPage() {
               {producerView === 'mine' ? (
                 <>
                   <div className="px-4 py-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs text-slate-700">
-                    Menampilkan batch milik akun{' '}
+                    {t.dashboard.producer.mineBannerPrefix}{' '}
                     <span className="font-semibold text-emerald-950">
                       {formatReceiverIdentity(user)}
                     </span>
-                    . Anda hanya dapat mengelola bibit dan melakukan transfer untuk batch milik
-                    Anda sendiri.
+                    {t.dashboard.producer.mineBannerSuffix}
                   </div>
                   {renderBatchTable({
                     items: producerOwnedBatches,
-                    emptyTitle: 'Belum ada batch pembibitan milik akun Anda',
-                    emptySubtitle:
-                      'Gunakan tab Registrasi Batch Baru untuk mendaftarkan batch pertama Anda.',
+                    emptyTitle: t.dashboard.producer.emptyMineTitle,
+                    emptySubtitle: t.dashboard.producer.emptyMineSubtitle,
                     showStatusFilter: true,
                     actionMode: 'produsen',
                     emptyAction: (
@@ -1289,7 +1242,7 @@ export function DashboardPage() {
                         className="h-9 px-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800"
                       >
                         <Plus className="w-4 h-4" aria-hidden="true" />
-                        <span>Registrasi Batch Baru</span>
+                        <span>{t.dashboard.producer.registerFirstBtn}</span>
                       </button>
                     ),
                   })}
@@ -1299,17 +1252,17 @@ export function DashboardPage() {
                   <div className="px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-2.5">
                     <Eye className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" aria-hidden="true" />
                     <span>
-                      Mode baca <span className="font-semibold text-slate-900">(Read-Only)</span>{' '}
-                      Shared Ledger menampilkan seluruh batch dari semua produsen sebagai bukti
-                      transparansi blockchain. Aksi kelola dan transfer disembunyikan pada tampilan
-                      ini.
+                      {t.dashboard.producer.ledgerBannerPrefix}{' '}
+                      <span className="font-semibold text-slate-900">
+                        {t.dashboard.producer.ledgerBannerTitle}
+                      </span>{' '}
+                      {t.dashboard.producer.ledgerBannerSuffix}
                     </span>
                   </div>
                   {renderBatchTable({
                     items: passports,
-                    emptyTitle: 'Belum ada catatan batch di jaringan blockchain',
-                    emptySubtitle:
-                      'Seluruh batch dari berbagai produsen akan tampil di buku besar ini secara transparan.',
+                    emptyTitle: t.dashboard.producer.emptyLedgerTitle,
+                    emptySubtitle: t.dashboard.producer.emptyLedgerSubtitle,
                     showStatusFilter: true,
                     actionMode: 'ledger',
                   })}
@@ -1338,26 +1291,32 @@ export function DashboardPage() {
           )}
 
           {/* 3B. REGULATOR: Arsip Tersertifikasi */}
-          {user.role === 'REGULATOR' && activeTab === 'regulator-archive' &&
+          {user.role === 'REGULATOR' &&
+            activeTab === 'regulator-archive' &&
             renderBatchTable({
               items: passports.filter((p) =>
                 hasSeedWithStatus(p, ['CERTIFIED', 'DISTRIBUTED', 'PLANTED', 'REJECTED'])
               ),
-              emptyTitle: 'Belum ada batch tersertifikasi',
-              emptySubtitle:
-                'Batch yang memuat bibit tersertifikasi atau telah diperiksa akan muncul di arsip ini.',
+              emptyTitle: t.dashboard.regulator.emptyArchiveTitle,
+              emptySubtitle: t.dashboard.regulator.emptyArchiveSubtitle,
               showStatusFilter: true,
               statusOptions: ['ALL', 'CERTIFIED', 'REJECTED', 'DISTRIBUTED', 'PLANTED'],
               actionMode: 'readonly',
             })}
 
-          {/* 4A. DISTRIBUTOR: Stok Siap Distribusi (Hanya bibit DISTRIBUTED milik akun login) */}
+          {/* 4A. DISTRIBUTOR: Stok Siap Distribusi */}
           {user.role === 'DISTRIBUTOR' && activeTab === 'distributor-stock' && (
             <div className="space-y-4">
               <div className="px-4 py-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs text-slate-700">
-                Menampilkan batch yang memuat unit bibit berstatus{' '}
-                <span className="font-mono font-semibold text-emerald-900">DISTRIBUTED</span> milik
-                akun <span className="font-semibold text-slate-900">{formatReceiverIdentity(user)}</span>.
+                {t.dashboard.distributor.stockBannerPrefix}{' '}
+                <span className="font-mono font-semibold text-emerald-900">
+                  {getStatusLabel('DISTRIBUTED')}
+                </span>{' '}
+                {t.dashboard.distributor.stockBannerMiddle}{' '}
+                <span className="font-semibold text-slate-900">
+                  {formatReceiverIdentity(user)}
+                </span>
+                .
               </div>
               {renderBatchTable({
                 items: passports.filter((batch) => {
@@ -1374,8 +1333,10 @@ export function DashboardPage() {
                     isOwnedByUser(batch.currentOwner, user)
                   );
                 }),
-                emptyTitle: 'Belum ada stok siap distribusi milik akun Anda',
-                emptySubtitle: `Tunggu hingga Produsen mentransfer bibit tersertifikasi ke akun ${formatReceiverIdentity(user)}.`,
+                emptyTitle: t.dashboard.distributor.emptyStockTitle,
+                emptySubtitle: fmt(t.dashboard.distributor.emptyStockSubtitle, {
+                  identity: formatReceiverIdentity(user),
+                }),
                 showStatusFilter: false,
                 actionMode: 'distributor',
               })}
@@ -1393,15 +1354,17 @@ export function DashboardPage() {
               <div className="px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-2.5">
                 <Eye className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Mode baca <span className="font-semibold text-slate-900">(Read-Only)</span>{' '}
-                  menampilkan riwayat seluruh batch di jaringan blockchain tanpa tombol aksi ubah
-                  data.
+                  {t.dashboard.distributor.ledgerBannerPrefix}{' '}
+                  <span className="font-semibold text-slate-900">
+                    {t.dashboard.producer.ledgerBannerTitle}
+                  </span>{' '}
+                  {t.dashboard.distributor.ledgerBannerSuffix}
                 </span>
               </div>
               {renderBatchTable({
                 items: passports,
-                emptyTitle: 'Belum ada catatan batch di jaringan blockchain',
-                emptySubtitle: 'Seluruh batch dan transaksi di jaringan akan tampil di sini.',
+                emptyTitle: t.dashboard.distributor.emptyLedgerTitle,
+                emptySubtitle: t.dashboard.distributor.emptyLedgerSubtitle,
                 showStatusFilter: true,
                 actionMode: 'ledger',
               })}
@@ -1429,15 +1392,17 @@ export function DashboardPage() {
               <div className="px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-2.5">
                 <Eye className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Mode baca <span className="font-semibold text-slate-900">(Read-Only)</span>{' '}
-                  menampilkan riwayat seluruh batch di jaringan blockchain tanpa tombol aksi ubah
-                  data.
+                  {t.dashboard.farmer.ledgerBannerPrefix}{' '}
+                  <span className="font-semibold text-slate-900">
+                    {t.dashboard.producer.ledgerBannerTitle}
+                  </span>{' '}
+                  {t.dashboard.farmer.ledgerBannerSuffix}
                 </span>
               </div>
               {renderBatchTable({
                 items: passports,
-                emptyTitle: 'Belum ada catatan batch di jaringan blockchain',
-                emptySubtitle: 'Seluruh batch dan transaksi di jaringan akan tampil di sini.',
+                emptyTitle: t.dashboard.farmer.emptyLedgerTitle,
+                emptySubtitle: t.dashboard.farmer.emptyLedgerSubtitle,
                 showStatusFilter: true,
                 actionMode: 'ledger',
               })}

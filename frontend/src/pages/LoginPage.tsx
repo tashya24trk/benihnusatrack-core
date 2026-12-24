@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { api, ApiError } from '../services/api';
 
 const SIDE_IMAGE = '/src/assets/images/hero_oil_palm_nursery_1798033525298.jpg';
@@ -11,6 +13,7 @@ const SIDE_IMAGE = '/src/assets/images/hero_oil_palm_nursery_1798033525298.jpg';
 export function LoginPage() {
   const navigate = useNavigate();
   const { isAuthenticated, setSession } = useAuth();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,7 +29,7 @@ export function LoginPage() {
     event.preventDefault();
     setError(null);
     if (!email.trim() || !password) {
-      setError('Email dan kata sandi wajib diisi.');
+      setError(t.login.errRequired);
       return;
     }
 
@@ -37,7 +40,7 @@ export function LoginPage() {
         password,
       });
       if (!response?.token || !response?.user) {
-        setError('Respons login dari server tidak lengkap.');
+        setError(t.login.errIncomplete);
         return;
       }
       setSession(response.token, response.user);
@@ -46,7 +49,7 @@ export function LoginPage() {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError('Gagal masuk ke sistem. Silakan coba lagi.');
+        setError(t.login.errGeneric);
       }
     } finally {
       setLoading(false);
@@ -57,30 +60,31 @@ export function LoginPage() {
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-white">
       {/* Left Form Panel */}
       <div className="lg:col-span-6 flex flex-col justify-between px-6 sm:px-10 lg:px-16 py-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/"
             className="inline-flex items-center gap-2.5 text-lg font-display font-bold tracking-tight text-emerald-950"
           >
             <BrandMark className="w-7 h-7 text-emerald-900" />
-            <span>BenihNusa Track</span>
+            <span>{t.common.appName}</span>
           </Link>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-emerald-900 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Beranda</span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher variant="light" />
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-emerald-900 transition-colors whitespace-nowrap"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.common.home}</span>
+            </Link>
+          </div>
         </div>
 
         <div className="w-full max-w-md mx-auto py-12">
           <h1 className="font-display font-bold text-3xl tracking-tight text-slate-900">
-            Masuk ke Akun
+            {t.login.title}
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Gunakan email dan kata sandi organisasi yang telah disetujui oleh Admin.
-          </p>
+          <p className="mt-2 text-sm text-slate-600">{t.login.subtitle}</p>
 
           {error && (
             <div
@@ -95,7 +99,7 @@ export function LoginPage() {
           <form onSubmit={handleSubmit} className="mt-6 space-y-5">
             <div>
               <label htmlFor="login-email" className="block text-sm font-semibold text-slate-800">
-                Alamat Email
+                {t.login.emailLabel}
               </label>
               <input
                 id="login-email"
@@ -104,7 +108,7 @@ export function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@organisasi.id"
+                placeholder={t.login.emailPlaceholder}
                 className="mt-1.5 w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
               />
             </div>
@@ -114,7 +118,7 @@ export function LoginPage() {
                 htmlFor="login-password"
                 className="block text-sm font-semibold text-slate-800"
               >
-                Kata Sandi
+                {t.login.passwordLabel}
               </label>
               <div className="relative mt-1.5">
                 <input
@@ -124,14 +128,14 @@ export function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Masukkan kata sandi"
+                  placeholder={t.login.passwordPlaceholder}
                   className="w-full h-11 pl-3.5 pr-11 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-800 rounded"
-                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                  aria-label={showPassword ? t.login.hidePassword : t.login.showPassword}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -146,27 +150,27 @@ export function LoginPage() {
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Memverifikasi akun...</span>
+                  <span>{t.login.submitting}</span>
                 </>
               ) : (
-                <span>Masuk ke Dashboard</span>
+                <span>{t.login.submit}</span>
               )}
             </button>
           </form>
 
           <p className="mt-6 text-sm text-slate-600 text-center">
-            Belum memiliki akun?{' '}
+            {t.login.noAccount}{' '}
             <Link
               to="/register"
               className="font-semibold text-emerald-900 hover:underline underline-offset-4"
             >
-              Daftar sekarang
+              {t.login.registerNow}
             </Link>
           </p>
         </div>
 
         <p className="text-xs text-slate-400">
-          © {new Date().getFullYear()} BenihNusa Track
+          © {new Date().getFullYear()} {t.common.appName}
         </p>
       </div>
 
@@ -174,17 +178,16 @@ export function LoginPage() {
       <div className="hidden lg:block lg:col-span-6 relative bg-emerald-950 overflow-hidden">
         <SafeImage
           src={SIDE_IMAGE}
-          alt="Hamparan pembibitan kelapa sawit Indonesia"
+          alt={t.login.sideImageAlt}
           className="w-full h-full object-cover opacity-80"
-          fallbackLabel="BenihNusa Track"
+          fallbackLabel={t.common.appName}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/50 to-emerald-950/20 flex flex-col justify-end p-12 text-white">
           <h2 className="font-display font-bold text-3xl tracking-tight max-w-md [text-wrap:balance]">
-            Pencatatan sertifikasi dan distribusi bibit sawit berbasis Hyperledger Fabric.
+            {t.login.sideTitle}
           </h2>
           <p className="mt-3 text-sm text-emerald-100 max-w-md leading-relaxed">
-            Akses dashboard sesuai peran Anda untuk mengelola batch, memverifikasi sertifikat,
-            mentransfer kepemilikan, atau mencatat koordinat penanaman.
+            {t.login.sideSubtitle}
           </p>
         </div>
       </div>

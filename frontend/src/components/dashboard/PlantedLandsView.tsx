@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { ExternalLink, MapPin, QrCode, Sprout } from 'lucide-react';
 import { BatchStatusBadge } from '../StatusBadge';
 import { InteractiveMap, type MapMarkerItem } from '../InteractiveMap';
+import { useLanguage } from '../../context/LanguageContext';
 import type { GeoTaggedLocation, Passport, User } from '../../types';
-import { formatDateId } from '../../utils/format';
 import { formatReceiverIdentity, isOwnedByUser } from '../../utils/ownership';
 
 interface PlantedLandsViewProps {
@@ -25,6 +25,7 @@ interface PlantedRecord {
 }
 
 export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
+  const { t, fmt, formatDate } = useLanguage();
   const [focusedId, setFocusedId] = useState<string | null>(null);
 
   const records = useMemo<PlantedRecord[]>(() => {
@@ -46,7 +47,7 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
             nurseryDate: batch.nurseryDate,
             currentOwner: seed.currentOwner || batch.currentOwner,
             geo: seed.geoTaggedLocation || batch.geoTaggedLocation,
-            labelCount: '1 unit bibit',
+            labelCount: t.plantedLands.oneUnit,
           });
         }
       } else if (batch.currentStatus === 'PLANTED' && isOwnedByUser(batch.currentOwner, user)) {
@@ -58,12 +59,12 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
           nurseryDate: batch.nurseryDate,
           currentOwner: batch.currentOwner,
           geo: batch.geoTaggedLocation,
-          labelCount: `${batch.currentQuantity || batch.initialQuantity} bibit`,
+          labelCount: `${batch.currentQuantity || batch.initialQuantity} ${t.common.seedlings}`,
         });
       }
     }
     return items;
-  }, [passports, user]);
+  }, [passports, user, t.plantedLands.oneUnit, t.common.seedlings]);
 
   const mapMarkers = useMemo<MapMarkerItem[]>(() => {
     return records
@@ -83,11 +84,9 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
         <Sprout className="w-8 h-8 text-slate-300 mx-auto mb-3" aria-hidden="true" />
-        <p className="text-sm font-semibold text-slate-700">
-          Belum ada bibit tertanam milik akun Anda
-        </p>
+        <p className="text-sm font-semibold text-slate-700">{t.plantedLands.emptyTitle}</p>
         <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-          Menampilkan bibit berstatus PLANTED dengan kepemilikan{' '}
+          {t.plantedLands.emptySubtitlePrefix}{' '}
           <span className="font-semibold text-slate-700">{formatReceiverIdentity(user)}</span>.
         </p>
       </div>
@@ -99,15 +98,15 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
       <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Peta Sebaran Bibit Tertanam</h2>
+            <h2 className="text-base font-bold text-slate-900">{t.plantedLands.mapTitle}</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Bibit milik{' '}
+              {t.plantedLands.mapSubtitlePrefix}{' '}
               <span className="font-semibold text-emerald-900">{formatReceiverIdentity(user)}</span>
-              . Klik penanda hijau atau tombol Fokus Peta pada kartu.
+              {t.plantedLands.mapSubtitleSuffix}
             </p>
           </div>
           <span className="text-xs font-mono text-emerald-900 font-semibold tabular-nums">
-            {mapMarkers.length} titik GPS aktif
+            {fmt(t.plantedLands.activeGpsCount, { count: mapMarkers.length })}
           </span>
         </div>
 
@@ -115,7 +114,7 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
           markers={mapMarkers}
           heightClass="h-[380px]"
           focusedId={focusedId}
-          emptyMessage="Bibit berstatus PLANTED belum memiliki koordinat GPS valid untuk ditampilkan."
+          emptyMessage={t.plantedLands.mapEmpty}
         />
       </section>
 
@@ -151,7 +150,7 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
                     </Link>
                     <p className="text-xs text-slate-600 mt-0.5">
                       {item.seedVariety}
-                      {item.seedId ? ` · Batch ${item.batchId}` : ''}
+                      {item.seedId ? ` · ${t.common.batchId} ${item.batchId}` : ''}
                     </p>
                   </div>
                   <BatchStatusBadge status="PLANTED" />
@@ -159,15 +158,15 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
 
                 <div className="grid grid-cols-2 gap-3 text-xs pt-3 border-t border-slate-100">
                   <div>
-                    <p className="text-slate-500">No. Sertifikat</p>
+                    <p className="text-slate-500">{t.plantedLands.certNoLabel}</p>
                     <p className="mt-0.5 font-mono font-semibold text-slate-900 break-all">
                       {item.certificationNumber || '-'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-slate-500">Tanggal Pembibitan</p>
+                    <p className="text-slate-500">{t.plantedLands.nurseryDateLabel}</p>
                     <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
-                      {formatDateId(item.nurseryDate)}
+                      {formatDate(item.nurseryDate)}
                     </p>
                   </div>
                 </div>
@@ -175,27 +174,25 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
                 <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs space-y-1">
                   <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-900">
                     <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Koordinat Lahan Penanaman</span>
+                    <span>{t.plantedLands.geoBoxTitle}</span>
                   </p>
                   {item.geo ? (
                     <>
                       <p className="text-slate-700">
-                        ID Lahan:{' '}
+                        {t.plantedLands.landIdLabel}:{' '}
                         <span className="font-mono font-semibold text-slate-900">
                           {item.geo.landId}
                         </span>
                       </p>
                       <p className="text-slate-700 tabular-nums">
-                        Titik GPS:{' '}
+                        {t.plantedLands.gpsLabel}:{' '}
                         <span className="font-mono font-semibold text-slate-900">
                           {item.geo.latitude}, {item.geo.longitude}
                         </span>
                       </p>
                     </>
                   ) : (
-                    <p className="text-slate-500">
-                      Data koordinat GPS belum dilampirkan pada unit ini.
-                    </p>
+                    <p className="text-slate-500">{t.plantedLands.noGeoText}</p>
                   )}
                 </div>
               </div>
@@ -212,7 +209,7 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
                       className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-md hover:bg-emerald-800 transition-colors"
                     >
                       <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Fokus Peta</span>
+                      <span>{t.plantedLands.focusMapBtn}</span>
                     </button>
                   )}
 
@@ -234,7 +231,7 @@ export function PlantedLandsView({ user, passports }: PlantedLandsViewProps) {
                   className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
                 >
                   <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Paspor</span>
+                  <span>{t.plantedLands.passportBtn}</span>
                 </Link>
               </div>
             </article>

@@ -10,11 +10,12 @@ import {
   UserCog,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { api, ApiError } from '../../services/api';
-import { getRoleLabel } from '../../utils/format';
 
 export function AccountSettingsView() {
   const { token, user, setSession } = useAuth();
+  const { t, getRoleLabel } = useLanguage();
 
   // Profile form state
   const [name, setName] = useState(user?.name || '');
@@ -50,7 +51,7 @@ export function AccountSettingsView() {
     setProfileSuccess(null);
 
     if (!name.trim() || !email.trim() || !organization.trim()) {
-      setProfileError('Nama lengkap, email, dan nama organisasi/lahan wajib diisi.');
+      setProfileError(t.accountSettings.errProfileRequired);
       return;
     }
 
@@ -71,13 +72,9 @@ export function AccountSettingsView() {
       const updatedToken = response?.token || token;
       setSession(updatedToken, updatedUser);
 
-      setProfileSuccess(
-        response?.message || 'Profil akun berhasil diperbarui dan disimpan.'
-      );
+      setProfileSuccess(response?.message || t.accountSettings.successProfileSave);
     } catch (err) {
-      setProfileError(
-        err instanceof ApiError ? err.message : 'Gagal memperbarui profil akun.'
-      );
+      setProfileError(err instanceof ApiError ? err.message : t.accountSettings.errProfileSave);
     } finally {
       setProfileLoading(false);
     }
@@ -90,15 +87,15 @@ export function AccountSettingsView() {
     setPasswordSuccess(null);
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordError('Seluruh kolom password wajib diisi.');
+      setPasswordError(t.accountSettings.errPwRequired);
       return;
     }
     if (newPassword.length < 6) {
-      setPasswordError('Password baru minimal 6 karakter.');
+      setPasswordError(t.accountSettings.errPwMin);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError('Konfirmasi password baru tidak cocok.');
+      setPasswordError(t.accountSettings.errPwMismatch);
       return;
     }
 
@@ -111,13 +108,9 @@ export function AccountSettingsView() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setPasswordSuccess(
-        response?.message || 'Password akun berhasil diperbarui.'
-      );
+      setPasswordSuccess(response?.message || t.accountSettings.successPwSave);
     } catch (err) {
-      setPasswordError(
-        err instanceof ApiError ? err.message : 'Gagal mengganti password akun.'
-      );
+      setPasswordError(err instanceof ApiError ? err.message : t.accountSettings.errPwSave);
     } finally {
       setPasswordLoading(false);
     }
@@ -127,17 +120,20 @@ export function AccountSettingsView() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-      {/* Form 1: Ubah Profil */}
+      {/* Form 1: Profile */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 flex items-start gap-3">
           <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-900 flex items-center justify-center shrink-0">
             <UserCog className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Ubah Profil Akun</h2>
+            <h2 className="text-base font-bold text-slate-900">
+              {t.accountSettings.profileTitle}
+            </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Peran aktif: <span className="font-mono font-semibold text-emerald-900">{user.role}</span>{' '}
-              ({getRoleLabel(user.role)})
+              {t.accountSettings.activeRoleLabel}:{' '}
+              <span className="font-mono font-semibold text-emerald-900">{user.role}</span> (
+              {getRoleLabel(user.role)})
             </p>
           </div>
         </div>
@@ -165,7 +161,7 @@ export function AccountSettingsView() {
 
           <div>
             <label htmlFor="prof-name" className="block text-sm font-semibold text-slate-800">
-              Nama Lengkap
+              {t.accountSettings.nameLabel}
             </label>
             <input
               id="prof-name"
@@ -180,7 +176,7 @@ export function AccountSettingsView() {
 
           <div>
             <label htmlFor="prof-email" className="block text-sm font-semibold text-slate-800">
-              Email
+              {t.accountSettings.emailLabel}
             </label>
             <input
               id="prof-email"
@@ -195,7 +191,7 @@ export function AccountSettingsView() {
 
           <div>
             <label htmlFor="prof-org" className="block text-sm font-semibold text-slate-800">
-              Nama Organisasi / Lahan
+              {t.accountSettings.orgLabel}
             </label>
             <input
               id="prof-org"
@@ -217,12 +213,12 @@ export function AccountSettingsView() {
               {profileLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Menyimpan profil...</span>
+                  <span>{t.accountSettings.savingProfileBtn}</span>
                 </>
               ) : (
                 <>
                   <Save className="w-4 h-4" aria-hidden="true" />
-                  <span>Simpan Profil</span>
+                  <span>{t.accountSettings.saveProfileBtn}</span>
                 </>
               )}
             </button>
@@ -230,17 +226,17 @@ export function AccountSettingsView() {
         </form>
       </section>
 
-      {/* Form 2: Ganti Password */}
+      {/* Form 2: Password */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 flex items-start gap-3">
           <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-900 flex items-center justify-center shrink-0">
             <KeyRound className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Ganti Password</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Gunakan kombinasi kata sandi yang kuat dan minimal 6 karakter.
-            </p>
+            <h2 className="text-base font-bold text-slate-900">
+              {t.accountSettings.passwordTitle}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">{t.accountSettings.passwordSubtitle}</p>
           </div>
         </div>
 
@@ -267,7 +263,7 @@ export function AccountSettingsView() {
 
           <div>
             <label htmlFor="pw-current" className="block text-sm font-semibold text-slate-800">
-              Password Saat Ini
+              {t.accountSettings.currentPwLabel}
             </label>
             <div className="relative mt-1.5">
               <input
@@ -278,14 +274,14 @@ export function AccountSettingsView() {
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Masukkan password saat ini"
+                placeholder={t.accountSettings.currentPwPlaceholder}
                 className="w-full h-11 pl-3.5 pr-11 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:bg-slate-50"
               />
               <button
                 type="button"
                 onClick={() => setShowCurrent((prev) => !prev)}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-800 rounded"
-                aria-label={showCurrent ? 'Sembunyikan password' : 'Tampilkan password'}
+                aria-label={showCurrent ? t.accountSettings.hidePw : t.accountSettings.showPw}
               >
                 {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -294,7 +290,7 @@ export function AccountSettingsView() {
 
           <div>
             <label htmlFor="pw-new" className="block text-sm font-semibold text-slate-800">
-              Password Baru
+              {t.accountSettings.newPwLabel}
             </label>
             <div className="relative mt-1.5">
               <input
@@ -306,14 +302,14 @@ export function AccountSettingsView() {
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimal 6 karakter"
+                placeholder={t.accountSettings.newPwPlaceholder}
                 className="w-full h-11 pl-3.5 pr-11 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:bg-slate-50"
               />
               <button
                 type="button"
                 onClick={() => setShowNew((prev) => !prev)}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-800 rounded"
-                aria-label={showNew ? 'Sembunyikan password' : 'Tampilkan password'}
+                aria-label={showNew ? t.accountSettings.hidePw : t.accountSettings.showPw}
               >
                 {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -322,7 +318,7 @@ export function AccountSettingsView() {
 
           <div>
             <label htmlFor="pw-confirm" className="block text-sm font-semibold text-slate-800">
-              Konfirmasi Password Baru
+              {t.accountSettings.confirmPwLabel}
             </label>
             <div className="relative mt-1.5">
               <input
@@ -334,14 +330,14 @@ export function AccountSettingsView() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Ulangi password baru"
+                placeholder={t.accountSettings.confirmPwPlaceholder}
                 className="w-full h-11 pl-3.5 pr-11 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:bg-slate-50"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirm((prev) => !prev)}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-800 rounded"
-                aria-label={showConfirm ? 'Sembunyikan password' : 'Tampilkan password'}
+                aria-label={showConfirm ? t.accountSettings.hidePw : t.accountSettings.showPw}
               >
                 {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -357,12 +353,12 @@ export function AccountSettingsView() {
               {passwordLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Memperbarui password...</span>
+                  <span>{t.accountSettings.updatingPwBtn}</span>
                 </>
               ) : (
                 <>
                   <KeyRound className="w-4 h-4" aria-hidden="true" />
-                  <span>Perbarui Password</span>
+                  <span>{t.accountSettings.updatePwBtn}</span>
                 </>
               )}
             </button>

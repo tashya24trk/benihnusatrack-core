@@ -2,17 +2,19 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { api, ApiError } from '../services/api';
 import type { RegisterableRole } from '../types';
-import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '../utils/format';
 
 const SIDE_IMAGE = '/src/assets/images/stage_seedling_inspection_1798033528340.jpg';
 const ROLE_OPTIONS: RegisterableRole[] = ['PRODUSEN', 'REGULATOR', 'DISTRIBUTOR', 'FARMER'];
 
 export function RegisterPage() {
   const { isAuthenticated } = useAuth();
+  const { t, getRoleLabel, getRoleDescription } = useLanguage();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -34,12 +36,12 @@ export function RegisterPage() {
     setError(null);
 
     if (!name.trim() || !email.trim() || !password || !organization.trim()) {
-      setError('Mohon lengkapi seluruh kolom pendaftaran.');
+      setError(t.register.errRequired);
       return;
     }
 
     if (password.length < 6) {
-      setError('Kata sandi minimal 6 karakter.');
+      setError(t.register.errPasswordMin);
       return;
     }
 
@@ -52,15 +54,12 @@ export function RegisterPage() {
         role,
         organization: organization.trim(),
       });
-      setSubmittedMessage(
-        response?.message ||
-          'Pendaftaran berhasil dikirim. Akun Anda saat ini berstatus menunggu persetujuan Admin sebelum dapat digunakan untuk masuk.'
-      );
+      setSubmittedMessage(response?.message || t.register.successDefaultMsg);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError('Gagal mengirim pendaftaran. Silakan coba kembali.');
+        setError(t.register.errGeneric);
       }
     } finally {
       setLoading(false);
@@ -71,21 +70,24 @@ export function RegisterPage() {
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-white">
       {/* Left Form Panel */}
       <div className="lg:col-span-6 flex flex-col justify-between px-6 sm:px-10 lg:px-16 py-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/"
             className="inline-flex items-center gap-2.5 text-lg font-display font-bold tracking-tight text-emerald-950"
           >
             <BrandMark className="w-7 h-7 text-emerald-900" />
-            <span>BenihNusa Track</span>
+            <span>{t.common.appName}</span>
           </Link>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-emerald-900 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Beranda</span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher variant="light" />
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-emerald-900 transition-colors whitespace-nowrap"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.common.home}</span>
+            </Link>
+          </div>
         </div>
 
         <div className="w-full max-w-md mx-auto py-10">
@@ -95,49 +97,51 @@ export function RegisterPage() {
                 <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
               </div>
               <h1 className="font-display font-bold text-2xl text-slate-900">
-                Pendaftaran Berhasil Dikirim
+                {t.register.successTitle}
               </h1>
               <p className="mt-3 text-sm text-slate-700 leading-relaxed">{submittedMessage}</p>
               <div className="mt-5 p-3.5 bg-white border border-emerald-200 rounded-lg text-left text-xs text-slate-600 space-y-1">
                 <p>
-                  Nama: <span className="font-semibold text-slate-900">{name}</span>
+                  {t.register.summaryName}:{' '}
+                  <span className="font-semibold text-slate-900">{name}</span>
                 </p>
                 <p>
-                  Email: <span className="font-mono text-slate-900">{email}</span>
+                  {t.register.summaryEmail}:{' '}
+                  <span className="font-mono text-slate-900">{email}</span>
                 </p>
                 <p>
-                  Peran: <span className="font-mono font-semibold text-emerald-900">{role}</span>
+                  {t.register.summaryRole}:{' '}
+                  <span className="font-mono font-semibold text-emerald-900">
+                    {role} ({getRoleLabel(role)})
+                  </span>
                 </p>
                 <p>
-                  Organisasi: <span className="font-semibold text-slate-900">{organization}</span>
+                  {t.register.summaryOrg}:{' '}
+                  <span className="font-semibold text-slate-900">{organization}</span>
                 </p>
               </div>
-              <p className="mt-4 text-xs text-slate-600">
-                Setelah Admin menyetujui akun Anda, silakan masuk melalui halaman login.
-              </p>
+              <p className="mt-4 text-xs text-slate-600">{t.register.successHint}</p>
               <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
                 <Link
                   to="/login"
                   className="flex-1 h-10 inline-flex items-center justify-center text-sm font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800 transition-colors"
                 >
-                  Ke Halaman Login
+                  {t.register.goLogin}
                 </Link>
                 <Link
                   to="/"
                   className="flex-1 h-10 inline-flex items-center justify-center text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
                 >
-                  Kembali ke Beranda
+                  {t.register.backHome}
                 </Link>
               </div>
             </div>
           ) : (
             <>
               <h1 className="font-display font-bold text-3xl tracking-tight text-slate-900">
-                Daftar Akun Organisasi
+                {t.register.title}
               </h1>
-              <p className="mt-2 text-sm text-slate-600">
-                Pilih peran rantai pasok Anda. Setiap akun baru akan diverifikasi oleh Admin sistem.
-              </p>
+              <p className="mt-2 text-sm text-slate-600">{t.register.subtitle}</p>
 
               {error && (
                 <div
@@ -152,7 +156,7 @@ export function RegisterPage() {
               <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                 <div>
                   <label htmlFor="reg-name" className="block text-sm font-semibold text-slate-800">
-                    Nama Lengkap
+                    {t.register.nameLabel}
                   </label>
                   <input
                     id="reg-name"
@@ -160,14 +164,14 @@ export function RegisterPage() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Contoh: Budi Santoso"
+                    placeholder={t.register.namePlaceholder}
                     className="mt-1.5 w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="reg-org" className="block text-sm font-semibold text-slate-800">
-                    Nama Organisasi / Kebun
+                    {t.register.orgLabel}
                   </label>
                   <input
                     id="reg-org"
@@ -175,14 +179,14 @@ export function RegisterPage() {
                     required
                     value={organization}
                     onChange={(e) => setOrganization(e.target.value)}
-                    placeholder="Contoh: PT Sawit Unggul Riau"
+                    placeholder={t.register.orgPlaceholder}
                     className="mt-1.5 w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="reg-role" className="block text-sm font-semibold text-slate-800">
-                    Peran dalam Rantai Pasok
+                    {t.register.roleLabel}
                   </label>
                   <select
                     id="reg-role"
@@ -192,16 +196,16 @@ export function RegisterPage() {
                   >
                     {ROLE_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
-                        {opt} — {ROLE_LABELS[opt]}
+                        {opt} — {getRoleLabel(opt)}
                       </option>
                     ))}
                   </select>
-                  <p className="mt-1.5 text-xs text-slate-500">{ROLE_DESCRIPTIONS[role]}</p>
+                  <p className="mt-1.5 text-xs text-slate-500">{getRoleDescription(role)}</p>
                 </div>
 
                 <div>
                   <label htmlFor="reg-email" className="block text-sm font-semibold text-slate-800">
-                    Alamat Email
+                    {t.register.emailLabel}
                   </label>
                   <input
                     id="reg-email"
@@ -210,7 +214,7 @@ export function RegisterPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@organisasi.id"
+                    placeholder={t.register.emailPlaceholder}
                     className="mt-1.5 w-full h-11 px-3.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
                   />
                 </div>
@@ -220,7 +224,7 @@ export function RegisterPage() {
                     htmlFor="reg-password"
                     className="block text-sm font-semibold text-slate-800"
                   >
-                    Kata Sandi
+                    {t.register.passwordLabel}
                   </label>
                   <div className="relative mt-1.5">
                     <input
@@ -231,14 +235,14 @@ export function RegisterPage() {
                       minLength={6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimal 6 karakter"
+                      placeholder={t.register.passwordPlaceholder}
                       className="w-full h-11 pl-3.5 pr-11 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-800 rounded"
-                      aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                      aria-label={showPassword ? t.register.hidePassword : t.register.showPassword}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -253,45 +257,46 @@ export function RegisterPage() {
                   {loading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Mengirim pendaftaran...</span>
+                      <span>{t.register.submitting}</span>
                     </>
                   ) : (
-                    <span>Daftar Akun</span>
+                    <span>{t.register.submit}</span>
                   )}
                 </button>
               </form>
 
               <p className="mt-6 text-sm text-slate-600 text-center">
-                Sudah punya akun yang disetujui?{' '}
+                {t.register.hasAccount}{' '}
                 <Link
                   to="/login"
                   className="font-semibold text-emerald-900 hover:underline underline-offset-4"
                 >
-                  Masuk di sini
+                  {t.register.loginHere}
                 </Link>
               </p>
             </>
           )}
         </div>
 
-        <p className="text-xs text-slate-400">© {new Date().getFullYear()} BenihNusa Track</p>
+        <p className="text-xs text-slate-400">
+          © {new Date().getFullYear()} {t.common.appName}
+        </p>
       </div>
 
       {/* Right Visual Panel */}
       <div className="hidden lg:block lg:col-span-6 relative bg-emerald-950 overflow-hidden">
         <SafeImage
           src={SIDE_IMAGE}
-          alt="Pemeriksaan kualitas bibit kelapa sawit muda oleh agronom"
+          alt={t.register.sideImageAlt}
           className="w-full h-full object-cover opacity-80"
-          fallbackLabel="Sertifikasi Bibit"
+          fallbackLabel={t.common.appName}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/50 to-emerald-950/20 flex flex-col justify-end p-12 text-white">
           <h2 className="font-display font-bold text-3xl tracking-tight max-w-md [text-wrap:balance]">
-            Terverifikasi oleh Admin sebelum masuk ke jaringan blockchain.
+            {t.register.sideTitle}
           </h2>
           <p className="mt-3 text-sm text-emerald-100 max-w-md leading-relaxed">
-            Setiap identitas organisasi diperiksa untuk menjaga integritas data sertifikasi,
-            distribusi, dan pelaporan lokasi tanam.
+            {t.register.sideSubtitle}
           </p>
         </div>
       </div>

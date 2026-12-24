@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { AlertCircle, CheckSquare, Loader2, RefreshCw, Square, Truck } from 'lucide-react';
 import { Modal } from '../Modal';
 import { BatchStatusBadge } from '../StatusBadge';
+import { useLanguage } from '../../context/LanguageContext';
 import { api, ApiError } from '../../services/api';
 import type { Passport, User } from '../../types';
 import { formatReceiverIdentity, isOwnedByUser } from '../../utils/ownership';
@@ -15,6 +16,7 @@ interface TransferModalProps {
 }
 
 export function TransferModal({ passport, token, user, onClose, onSuccess }: TransferModalProps) {
+  const { t, fmt, getStatusLabel, getRoleLabel } = useLanguage();
   const isProducer = user.role === 'PRODUSEN';
   const targetRole: 'DISTRIBUTOR' | 'FARMER' = isProducer ? 'DISTRIBUTOR' : 'FARMER';
   const requiredSeedStatus = isProducer ? 'CERTIFIED' : 'DISTRIBUTED';
@@ -28,7 +30,6 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filter ketat sesuai hierarki rantai pasok & kepemilikan saat ini
   const eligibleSeeds = useMemo(() => {
     if (!passport) return [];
     return (passport.seeds ?? []).filter((s) => {
@@ -60,12 +61,12 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
       setReceiversError(
         err instanceof ApiError
           ? err.message
-          : `Gagal memuat daftar akun ${targetRole} dari server.`
+          : fmt(t.transferModal.errLoadReceivers, { role: getRoleLabel(targetRole) })
       );
     } finally {
       setLoadingReceivers(false);
     }
-  }, [token, targetRole]);
+  }, [token, targetRole, fmt, t.transferModal.errLoadReceivers, getRoleLabel]);
 
   useEffect(() => {
     if (passport) {
@@ -100,15 +101,13 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
     setError(null);
 
     if (selectedIds.length === 0) {
-      setError('Pilih minimal 1 unit bibit yang akan ditransfer.');
+      setError(t.transferModal.errSelectSeed);
       return;
     }
 
     const chosen = receivers.find((r) => r.id === selectedReceiverId);
     if (!chosen) {
-      setError(
-        `Pilih akun ${targetRole === 'DISTRIBUTOR' ? 'Distributor' : 'Farmer'} penerima terlebih dahulu.`
-      );
+      setError(t.transferModal.errSelectReceiver);
       return;
     }
 
@@ -123,12 +122,15 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
       const count = selectedIds.length;
       const batchId = passport.batchId;
       onSuccess(
-        `${count} bibit dari batch ${batchId} berhasil ditransfer ke ${receiverLabel} (${targetRole}).`
+        fmt(t.transferModal.successMsg, {
+          count,
+          batchId,
+          receiver: receiverLabel,
+          role: getRoleLabel(targetRole),
+        })
       );
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : 'Gagal mencatat transfer bibit ke blockchain.'
-      );
+      setError(err instanceof ApiError ? err.message : t.transferModal.errSubmit);
     } finally {
       setLoading(false);
     }
@@ -138,16 +140,12 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
     <Modal
       open={Boolean(passport)}
       onClose={handleClose}
-      title={
-        isProducer
-          ? 'Transfer Bibit ke Distributor'
-          : 'Transfer Bibit ke Petani / Farmer'
-      }
+      title={isProducer ? t.transferModal.titleProducer : t.transferModal.titleDistributor}
       description={
         passport
           ? isProducer
-            ? `Pilih unit bibit CERTIFIED milik Anda dari batch ${passport.batchId} untuk didistribusikan hanya ke akun DISTRIBUTOR terdaftar.`
-            : `Pilih unit bibit DISTRIBUTED milik Anda dari batch ${passport.batchId} untuk diteruskan hanya ke akun FARMER terdaftar.`
+            ? fmt(t.transferModal.descProducer, { batchId: passport.batchId })
+            : fmt(t.transferModal.descDistributor, { batchId: passport.batchId })
           : undefined
       }
       maxWidthClass="max-w-2xl"
@@ -164,20 +162,18 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
 
       {passport && (
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Ownership filter note */}
           <div className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
             <span>
-              Pemilik aktif:{' '}
+              {t.transferModal.activeOwner}:{' '}
               <span className="font-semibold text-slate-900">
                 {formatReceiverIdentity(user)}
               </span>
             </span>
             <span className="font-mono text-emerald-900 font-semibold">
-              Tujuan: {targetRole}
+              {t.transferModal.targetLabel}: {targetRole}
             </span>
           </div>
 
-          {/* Seed Selection */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <button
@@ -191,28 +187,28 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
                 ) : (
                   <Square className="w-4 h-4 text-slate-400" aria-hidden="true" />
                 )}
-                <span>Pilih Semua ({eligibleSeeds.length})</span>
+                <span>{fmt(t.transferModal.selectAll, { count: eligibleSeeds.length })}</span>
               </button>
               <span className="text-xs font-mono text-emerald-900 font-semibold tabular-nums">
-                {selectedIds.length} bibit dipilih
+                {fmt(t.transferModal.selectedCount, { count: selectedIds.length })}
               </span>
             </div>
 
             {eligibleSeeds.length === 0 ? (
               <p className="p-4 text-xs text-slate-500 border border-dashed border-slate-300 rounded-lg text-center">
-                Tidak ada unit bibit berstatus{' '}
-                <span className="font-mono font-semibold">{requiredSeedStatus}</span> milik akun
-                Anda pada batch ini.
+                {fmt(t.transferModal.noEligibleSeeds, {
+                  status: getStatusLabel(requiredSeedStatus),
+                })}
               </p>
             ) : (
               <div className="border border-slate-200 rounded-lg overflow-x-auto max-h-52 overflow-y-auto">
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                     <tr>
-                      <th className="py-2 px-3 w-10">Pilih</th>
-                      <th className="py-2 px-3">Seed ID</th>
-                      <th className="py-2 px-3">Status</th>
-                      <th className="py-2 px-3">No. Sertifikat</th>
+                      <th className="py-2 px-3 w-10">{t.transferModal.colSelect}</th>
+                      <th className="py-2 px-3">{t.transferModal.colSeedId}</th>
+                      <th className="py-2 px-3">{t.transferModal.colStatus}</th>
+                      <th className="py-2 px-3">{t.transferModal.colCertNo}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-xs">
@@ -229,7 +225,7 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
                               checked={checked}
                               disabled={loading}
                               onChange={() => toggleSeed(seed.seedId)}
-                              aria-label={`Pilih bibit ${seed.seedId}`}
+                              aria-label={seed.seedId}
                               className="w-4 h-4 rounded accent-emerald-900 cursor-pointer"
                             />
                           </td>
@@ -251,11 +247,13 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
             )}
           </div>
 
-          {/* Receiver Dropdown strictly by role */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <label htmlFor="tr-receiver-select" className="block text-sm font-semibold text-slate-800">
-                {isProducer ? 'Akun Distributor Penerima' : 'Akun Farmer Penerima'}
+              <label
+                htmlFor="tr-receiver-select"
+                className="block text-sm font-semibold text-slate-800"
+              >
+                {isProducer ? t.transferModal.receiverDistLabel : t.transferModal.receiverFarmLabel}
               </label>
               <button
                 type="button"
@@ -267,14 +265,14 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
                   className={`w-3 h-3 ${loadingReceivers ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
-                <span>Muat ulang</span>
+                <span>{t.transferModal.reloadBtn}</span>
               </button>
             </div>
 
             {loadingReceivers ? (
               <div className="h-11 px-3.5 flex items-center gap-2 text-sm text-slate-500 border border-slate-300 rounded-lg bg-slate-50">
                 <Loader2 className="w-4 h-4 animate-spin text-emerald-800" aria-hidden="true" />
-                <span>Memuat daftar akun {targetRole}...</span>
+                <span>{fmt(t.transferModal.loadingReceivers, { role: targetRole })}</span>
               </div>
             ) : receiversError ? (
               <div className="p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg">
@@ -282,7 +280,7 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
               </div>
             ) : receivers.length === 0 ? (
               <div className="p-3.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg">
-                Belum ada akun {targetRole} yang terdaftar/disetujui di sistem.
+                {fmt(t.transferModal.noReceivers, { role: targetRole })}
               </div>
             ) : (
               <select
@@ -309,7 +307,7 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
               disabled={loading}
               className="h-10 px-4 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors"
             >
-              Batal
+              {t.common.cancel}
             </button>
             <button
               type="submit"
@@ -325,13 +323,15 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Memproses transfer...</span>
+                  <span>{t.transferModal.submittingBtn}</span>
                 </>
               ) : (
                 <>
                   <Truck className="w-4 h-4" aria-hidden="true" />
                   <span>
-                    Kirim ke {targetRole === 'DISTRIBUTOR' ? 'Distributor' : 'Farmer'}
+                    {isProducer
+                      ? t.transferModal.submitProducerBtn
+                      : t.transferModal.submitDistributorBtn}
                     {selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
                   </span>
                 </>
