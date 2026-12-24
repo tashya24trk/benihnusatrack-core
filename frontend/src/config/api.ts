@@ -1,1 +1,1 @@
-export const API_URL = 'https://hsya.my.id';
+export const API_URL = '/api';

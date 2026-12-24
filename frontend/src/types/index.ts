@@ -70,6 +70,7 @@ export interface Passport {
   qualityNotes: string;
   initialQuantity: number;
   currentQuantity: number;
+  producerName?: string;
   currentOwner: string;
   currentStatus: BatchStatus | string;
   geoTaggedLocation?: GeoTaggedLocation;

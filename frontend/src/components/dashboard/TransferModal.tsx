@@ -33,10 +33,15 @@ export function TransferModal({ passport, token, user, onClose, onSuccess }: Tra
     if (!passport) return [];
     return (passport.seeds ?? []).filter((s) => {
       const st = s.status?.toUpperCase();
-      const owner = s.currentOwner || passport.currentOwner;
-      return st === requiredSeedStatus && isOwnedByUser(owner, user);
+      if (isProducer) {
+        return (
+          st === requiredSeedStatus &&
+          isOwnedByUser(s.currentOwner || passport.currentOwner, user)
+        );
+      }
+      return st === requiredSeedStatus && isOwnedByUser(s.currentOwner, user);
     });
-  }, [passport, requiredSeedStatus, user]);
+  }, [passport, isProducer, requiredSeedStatus, user]);
 
   const fetchReceivers = useCallback(async () => {
     setLoadingReceivers(true);

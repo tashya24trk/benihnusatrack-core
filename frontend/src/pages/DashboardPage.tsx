@@ -3,10 +3,12 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Archive,
+  BookOpen,
   Check,
   CheckCircle2,
   ClipboardCheck,
   ExternalLink,
+  Eye,
   History,
   Layers,
   ListChecks,
@@ -54,8 +56,10 @@ type TabId =
   | 'regulator-archive'
   | 'distributor-stock'
   | 'distributor-history'
+  | 'distributor-ledger'
   | 'farmer-plant'
   | 'farmer-lands'
+  | 'farmer-ledger'
   | 'account-settings';
 
 interface SidebarTabConfig {
@@ -144,6 +148,14 @@ const ROLE_TABS: Record<UserRole, SidebarTabConfig[]> = {
       subtitle: 'Riwayat transaksi perpindahan kepemilikan dan pengiriman bibit.',
       Icon: History,
     },
+    {
+      id: 'distributor-ledger',
+      label: 'Buku Besar Jaringan',
+      title: 'Buku Besar Jaringan (Read-Only)',
+      subtitle:
+        'Transparansi seluruh batch dan transaksi bibit di jaringan blockchain tanpa aksi ubah data.',
+      Icon: BookOpen,
+    },
   ],
   FARMER: [
     {
@@ -160,6 +172,14 @@ const ROLE_TABS: Record<UserRole, SidebarTabConfig[]> = {
       title: 'Peta & Lahan Tertanam',
       subtitle: 'Visualisasi peta interaktif dan daftar bibit berstatus PLANTED.',
       Icon: Sprout,
+    },
+    {
+      id: 'farmer-ledger',
+      label: 'Buku Besar Jaringan',
+      title: 'Buku Besar Jaringan (Read-Only)',
+      subtitle:
+        'Transparansi seluruh batch dan transaksi bibit di jaringan blockchain tanpa aksi ubah data.',
+      Icon: BookOpen,
     },
   ],
 };
@@ -210,6 +230,7 @@ export function DashboardPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | BatchStatus>('ALL');
+  const [producerView, setProducerView] = useState<'mine' | 'ledger'>('mine');
   const [adminFocusedBatchId, setAdminFocusedBatchId] = useState<string | null>(null);
 
   // Per-seed modal targets
@@ -360,6 +381,11 @@ export function DashboardPage() {
     }, 0);
   }, [passports]);
 
+  const producerOwnedBatches = useMemo(
+    () => passports.filter((batch) => isOwnedByUser(batch.producerName || batch.currentOwner, user)),
+    [passports, user]
+  );
+
   // Admin map markers from both individual planted seeds & batch-level coordinates
   const plantedMapMarkers = useMemo<MapMarkerItem[]>(() => {
     const items: MapMarkerItem[] = [];
@@ -480,7 +506,7 @@ export function DashboardPage() {
     emptySubtitle: string;
     showStatusFilter?: boolean;
     statusOptions?: Array<'ALL' | BatchStatus>;
-    actionMode?: 'readonly' | 'produsen' | 'distributor' | 'admin-monitor';
+    actionMode?: 'readonly' | 'produsen' | 'ledger' | 'distributor' | 'admin-monitor';
     emptyAction?: ReactNode;
   }) => {
     const displayed = filterPassports(items, showStatusFilter);
@@ -556,6 +582,11 @@ export function DashboardPage() {
               <tbody className="divide-y divide-slate-100 text-sm">
                 {displayed.map((item) => {
                   const seedList = item.seeds ?? [];
+                  const originalOwner = item.producerName || item.currentOwner || '-';
+                  const isBatchOwnedByProducer = isOwnedByUser(
+                    item.producerName || item.currentOwner,
+                    user
+                  );
                   const draftCount = seedList.filter((s) => {
                     const st = s.status?.toUpperCase();
                     return st === 'DRAFT' || st === 'REJECTED';
@@ -569,13 +600,11 @@ export function DashboardPage() {
                   }).length;
                   const distributorOwnedCount = seedList.filter((s) => {
                     const st = s.status?.toUpperCase();
-                    return (
-                      st === 'DISTRIBUTED' &&
-                      isOwnedByUser(s.currentOwner || item.currentOwner, user)
-                    );
+                    return st === 'DISTRIBUTED' && isOwnedByUser(s.currentOwner, user);
                   }).length;
+                  const canProducerManage = actionMode === 'produsen' && isBatchOwnedByProducer;
                   const canProducerTransfer =
-                    actionMode === 'produsen' && producerCertifiedOwnedCount > 0;
+                    canProducerManage && producerCertifiedOwnedCount > 0;
                   const canDistributorTransfer =
                     actionMode === 'distributor' && distributorOwnedCount > 0;
                   const canFocusMap =
@@ -599,12 +628,12 @@ export function DashboardPage() {
                         <p className="font-mono font-semibold text-slate-900">
                           {seedList.length || item.initialQuantity} unit
                         </p>
-                        {actionMode === 'produsen' && draftCount > 0 && (
+                        {canProducerManage && draftCount > 0 && (
                           <p className="text-[11px] text-amber-800 font-medium mt-0.5">
                             {draftCount} siap diajukan
                           </p>
                         )}
-                        {actionMode === 'produsen' && producerCertifiedOwnedCount > 0 && (
+                        {canProducerManage && producerCertifiedOwnedCount > 0 && (
                           <p className="text-[11px] text-emerald-800 font-medium mt-0.5">
                             {producerCertifiedOwnedCount} CERTIFIED siap kirim
                           </p>
@@ -619,7 +648,12 @@ export function DashboardPage() {
                         {formatDateId(item.nurseryDate)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-800 whitespace-nowrap">
-                        {item.currentOwner || '-'}
+                        <p className="text-sm text-slate-800">{item.currentOwner || '-'}</p>
+                        {actionMode === 'ledger' && (
+                          <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded">
+                            Pemilik asli: {originalOwner}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <BatchStatusBadge status={item.currentStatus} />
@@ -629,75 +663,89 @@ export function DashboardPage() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-end gap-2">
-                          {actionMode === 'produsen' && (
-                            <button
-                              type="button"
-                              onClick={() => setSeedsModalTarget(item)}
-                              className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-md hover:bg-emerald-800 transition-colors"
+                          {actionMode === 'ledger' ||
+                          (actionMode === 'produsen' && !isBatchOwnedByProducer) ? (
+                            <Link
+                              to={`/passport/${encodeURIComponent(item.batchId)}`}
+                              className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 rounded-md hover:bg-emerald-50 transition-colors"
                             >
-                              <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Kelola Bibit</span>
-                            </button>
-                          )}
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Lihat Paspor Publik (Read-Only)</span>
+                            </Link>
+                          ) : (
+                            <>
+                              {canProducerManage && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSeedsModalTarget(item)}
+                                  className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-md hover:bg-emerald-800 transition-colors"
+                                >
+                                  <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Kelola Bibit</span>
+                                </button>
+                              )}
 
-                          {canProducerTransfer && (
-                            <button
-                              type="button"
-                              onClick={() => setTransferTarget(item)}
-                              className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-md hover:bg-emerald-100 transition-colors"
-                            >
-                              <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Kirim ke Distributor</span>
-                            </button>
-                          )}
+                              {canProducerTransfer && (
+                                <button
+                                  type="button"
+                                  onClick={() => setTransferTarget(item)}
+                                  className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-md hover:bg-emerald-100 transition-colors"
+                                >
+                                  <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Transfer</span>
+                                </button>
+                              )}
 
-                          {canDistributorTransfer && (
-                            <button
-                              type="button"
-                              onClick={() => setTransferTarget(item)}
-                              className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-md hover:bg-emerald-800 transition-colors"
-                            >
-                              <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Transfer ke Farmer</span>
-                            </button>
-                          )}
+                              {canDistributorTransfer && (
+                                <button
+                                  type="button"
+                                  onClick={() => setTransferTarget(item)}
+                                  className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-md hover:bg-emerald-800 transition-colors"
+                                >
+                                  <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Transfer ke Farmer</span>
+                                </button>
+                              )}
 
-                          {canFocusMap && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const targetPin =
-                                  seedList.find((s) => s.geoTaggedLocation)?.seedId || item.batchId;
-                                setAdminFocusedBatchId(targetPin);
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }}
-                              className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100 transition-colors"
-                              title="Fokuskan lokasi batch ini di peta"
-                            >
-                              <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span className="hidden xl:inline">Peta</span>
-                            </button>
-                          )}
+                              {canFocusMap && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const targetPin =
+                                      seedList.find((s) => s.geoTaggedLocation)?.seedId ||
+                                      item.batchId;
+                                    setAdminFocusedBatchId(targetPin);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100 transition-colors"
+                                  title="Fokuskan lokasi batch ini di peta"
+                                >
+                                  <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span className="hidden xl:inline">Peta</span>
+                                </button>
+                              )}
 
-                          {(actionMode === 'readonly' || actionMode === 'admin-monitor') && (
-                            <button
-                              type="button"
-                              onClick={() => setSeedsModalTarget(item)}
-                              className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
-                            >
-                              <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span className="hidden xl:inline">Bibit</span>
-                            </button>
-                          )}
+                              {(actionMode === 'readonly' || actionMode === 'admin-monitor') && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSeedsModalTarget(item)}
+                                  className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+                                >
+                                  <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span className="hidden xl:inline">Bibit</span>
+                                </button>
+                              )}
 
-                          <Link
-                            to={`/passport/${encodeURIComponent(item.batchId)}`}
-                            className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
-                            title="Lihat Digital Passport dan QR Code"
-                          >
-                            <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-                            <ExternalLink className="w-3 h-3 opacity-60" aria-hidden="true" />
-                          </Link>
+                              <Link
+                                to={`/passport/${encodeURIComponent(item.batchId)}`}
+                                className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+                                title="Lihat Digital Passport dan QR Code"
+                              >
+                                <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                                <ExternalLink className="w-3 h-3 opacity-60" aria-hidden="true" />
+                              </Link>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1162,26 +1210,113 @@ export function DashboardPage() {
             </>
           )}
 
-          {/* 2A. PRODUSEN: Batch Pembibitan (Klik batch untuk kelola seeds) */}
-          {user.role === 'PRODUSEN' && activeTab === 'produsen-batches' &&
-            renderBatchTable({
-              items: passports,
-              emptyTitle: 'Belum ada batch pembibitan terdaftar',
-              emptySubtitle:
-                'Gunakan tab Registrasi Batch Baru untuk mendaftarkan batch pertama Anda.',
-              showStatusFilter: true,
-              actionMode: 'produsen',
-              emptyAction: (
+          {/* 2A. PRODUSEN: Batch Pembibitan (Sub-filter: Batch Milik Saya vs Buku Besar Jaringan) */}
+          {user.role === 'PRODUSEN' && activeTab === 'produsen-batches' && (
+            <div className="space-y-4">
+              <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 border border-slate-200 rounded-xl">
                 <button
                   type="button"
-                  onClick={() => handleTabSelect('produsen-register')}
-                  className="h-9 px-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800"
+                  onClick={() => {
+                    setProducerView('mine');
+                    setStatusFilter('ALL');
+                  }}
+                  className={`h-9 px-4 inline-flex items-center gap-2 text-xs font-semibold rounded-lg transition-colors ${
+                    producerView === 'mine'
+                      ? 'bg-emerald-900 text-white shadow-sm'
+                      : 'text-slate-700 hover:text-slate-950'
+                  }`}
                 >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Registrasi Batch Baru</span>
+                  <Sprout className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Batch Milik Saya</span>
+                  <span
+                    className={`px-1.5 py-0.5 text-[11px] font-mono rounded tabular-nums ${
+                      producerView === 'mine'
+                        ? 'bg-emerald-800 text-emerald-100'
+                        : 'bg-white text-slate-600'
+                    }`}
+                  >
+                    {producerOwnedBatches.length}
+                  </span>
                 </button>
-              ),
-            })}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProducerView('ledger');
+                    setStatusFilter('ALL');
+                  }}
+                  className={`h-9 px-4 inline-flex items-center gap-2 text-xs font-semibold rounded-lg transition-colors ${
+                    producerView === 'ledger'
+                      ? 'bg-emerald-900 text-white shadow-sm'
+                      : 'text-slate-700 hover:text-slate-950'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Buku Besar Jaringan (Semua PT)</span>
+                  <span
+                    className={`px-1.5 py-0.5 text-[11px] font-mono rounded tabular-nums ${
+                      producerView === 'ledger'
+                        ? 'bg-emerald-800 text-emerald-100'
+                        : 'bg-white text-slate-600'
+                    }`}
+                  >
+                    {passports.length}
+                  </span>
+                </button>
+              </div>
+
+              {producerView === 'mine' ? (
+                <>
+                  <div className="px-4 py-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs text-slate-700">
+                    Menampilkan batch milik akun{' '}
+                    <span className="font-semibold text-emerald-950">
+                      {formatReceiverIdentity(user)}
+                    </span>
+                    . Anda hanya dapat mengelola bibit dan melakukan transfer untuk batch milik
+                    Anda sendiri.
+                  </div>
+                  {renderBatchTable({
+                    items: producerOwnedBatches,
+                    emptyTitle: 'Belum ada batch pembibitan milik akun Anda',
+                    emptySubtitle:
+                      'Gunakan tab Registrasi Batch Baru untuk mendaftarkan batch pertama Anda.',
+                    showStatusFilter: true,
+                    actionMode: 'produsen',
+                    emptyAction: (
+                      <button
+                        type="button"
+                        onClick={() => handleTabSelect('produsen-register')}
+                        className="h-9 px-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-900 rounded-lg hover:bg-emerald-800"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        <span>Registrasi Batch Baru</span>
+                      </button>
+                    ),
+                  })}
+                </>
+              ) : (
+                <>
+                  <div className="px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-2.5">
+                    <Eye className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      Mode baca <span className="font-semibold text-slate-900">(Read-Only)</span>{' '}
+                      Shared Ledger menampilkan seluruh batch dari semua produsen sebagai bukti
+                      transparansi blockchain. Aksi kelola dan transfer disembunyikan pada tampilan
+                      ini.
+                    </span>
+                  </div>
+                  {renderBatchTable({
+                    items: passports,
+                    emptyTitle: 'Belum ada catatan batch di jaringan blockchain',
+                    emptySubtitle:
+                      'Seluruh batch dari berbagai produsen akan tampil di buku besar ini secara transparan.',
+                    showStatusFilter: true,
+                    actionMode: 'ledger',
+                  })}
+                </>
+              )}
+            </div>
+          )}
 
           {/* 2B. PRODUSEN: Registrasi Batch Baru */}
           {user.role === 'PRODUSEN' && activeTab === 'produsen-register' && (
@@ -1231,7 +1366,7 @@ export function DashboardPage() {
                     return seeds.some(
                       (s) =>
                         s.status?.toUpperCase() === 'DISTRIBUTED' &&
-                        isOwnedByUser(s.currentOwner || batch.currentOwner, user)
+                        isOwnedByUser(s.currentOwner, user)
                     );
                   }
                   return (
@@ -1252,6 +1387,27 @@ export function DashboardPage() {
             <DistributionHistoryView passports={passports} />
           )}
 
+          {/* 4C. DISTRIBUTOR: Buku Besar Jaringan (Read-Only) */}
+          {user.role === 'DISTRIBUTOR' && activeTab === 'distributor-ledger' && (
+            <div className="space-y-4">
+              <div className="px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-2.5">
+                <Eye className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>
+                  Mode baca <span className="font-semibold text-slate-900">(Read-Only)</span>{' '}
+                  menampilkan riwayat seluruh batch di jaringan blockchain tanpa tombol aksi ubah
+                  data.
+                </span>
+              </div>
+              {renderBatchTable({
+                items: passports,
+                emptyTitle: 'Belum ada catatan batch di jaringan blockchain',
+                emptySubtitle: 'Seluruh batch dan transaksi di jaringan akan tampil di sini.',
+                showStatusFilter: true,
+                actionMode: 'ledger',
+              })}
+            </div>
+          )}
+
           {/* 5A. FARMER: Catat Penanaman & GPS */}
           {user.role === 'FARMER' && activeTab === 'farmer-plant' && (
             <PlantingFormView
@@ -1266,6 +1422,27 @@ export function DashboardPage() {
           {user.role === 'FARMER' && activeTab === 'farmer-lands' && (
             <PlantedLandsView user={user} passports={passports} />
           )}
+
+          {/* 5C. FARMER: Buku Besar Jaringan (Read-Only) */}
+          {user.role === 'FARMER' && activeTab === 'farmer-ledger' && (
+            <div className="space-y-4">
+              <div className="px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-2.5">
+                <Eye className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>
+                  Mode baca <span className="font-semibold text-slate-900">(Read-Only)</span>{' '}
+                  menampilkan riwayat seluruh batch di jaringan blockchain tanpa tombol aksi ubah
+                  data.
+                </span>
+              </div>
+              {renderBatchTable({
+                items: passports,
+                emptyTitle: 'Belum ada catatan batch di jaringan blockchain',
+                emptySubtitle: 'Seluruh batch dan transaksi di jaringan akan tampil di sini.',
+                showStatusFilter: true,
+                actionMode: 'ledger',
+              })}
+            </div>
+          )}
         </main>
       </div>
 
@@ -1274,7 +1451,17 @@ export function DashboardPage() {
         passport={seedsModalTarget}
         token={token}
         user={user}
-        mode={user.role === 'PRODUSEN' ? 'produsen' : 'readonly'}
+        mode={
+          user.role === 'PRODUSEN' &&
+          activeTab === 'produsen-batches' &&
+          producerView === 'mine' &&
+          Boolean(
+            seedsModalTarget &&
+              isOwnedByUser(seedsModalTarget.producerName || seedsModalTarget.currentOwner, user)
+          )
+            ? 'produsen'
+            : 'readonly'
+        }
         onClose={() => setSeedsModalTarget(null)}
         onSuccess={handleBatchActionSuccess}
         onRequestTransfer={(batch) => setTransferTarget(batch)}

@@ -27,8 +27,10 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
       if (seeds.length > 0) {
         return seeds.some((s) => {
           const st = s.status?.toUpperCase();
-          const owner = s.currentOwner || batch.currentOwner;
-          return (st === 'DISTRIBUTED' || st === 'CERTIFIED') && isOwnedByUser(owner, user);
+          return (
+            (st === 'DISTRIBUTED' || st === 'CERTIFIED') &&
+            isOwnedByUser(s.currentOwner, user)
+          );
         });
       }
       return (
@@ -67,8 +69,10 @@ export function PlantingFormView({ token, user, passports, onSuccess }: Planting
     if (!selectedBatch) return [];
     return (selectedBatch.seeds ?? []).filter((s) => {
       const st = s.status?.toUpperCase();
-      const owner = s.currentOwner || selectedBatch.currentOwner;
-      return (st === 'DISTRIBUTED' || st === 'CERTIFIED') && isOwnedByUser(owner, user);
+      return (
+        (st === 'DISTRIBUTED' || st === 'CERTIFIED') &&
+        isOwnedByUser(s.currentOwner, user)
+      );
     });
   }, [selectedBatch, user]);
 
