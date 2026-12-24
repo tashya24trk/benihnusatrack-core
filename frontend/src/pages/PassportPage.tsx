@@ -157,11 +157,11 @@ export function PassportPage() {
         {/* Top Utility Row */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <Link
-            to={localStorage.getItem("token") ? "/dashboard" : "/"}
+            to="/"
             className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-emerald-900 transition-colors w-fit whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>{localStorage.getItem("token") ? "Kembali ke Dashboard" : "Kembali ke Beranda"}</span>
+            <span>Kembali ke Beranda</span>
           </Link>
 
           <form onSubmit={handleLookupSubmit} className="flex items-center gap-2 w-full sm:w-auto">
@@ -238,10 +238,10 @@ export function PassportPage() {
                 <span>Coba Lagi</span>
               </button>
               <Link
-                to={localStorage.getItem("token") ? "/dashboard" : "/"}
+                to="/"
                 className="inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
               >
-                {localStorage.getItem("token") ? "Kembali ke Dashboard" : "Kembali ke Beranda"}
+                Kembali ke Beranda
               </Link>
             </div>
           </div>
